@@ -1,7 +1,6 @@
 <script lang="ts">
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
-	import { ModeWatcher } from 'mode-watcher';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import type { LayoutProps } from './$types';
 
@@ -13,6 +12,5 @@
 	<title>ghostlistener</title>
 </svelte:head>
 
-<ModeWatcher />
-<Toaster />
+<Toaster theme="dark" position="bottom-center" />
 {@render children()}
