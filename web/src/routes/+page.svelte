@@ -1,91 +1,47 @@
 <script lang="ts">
-	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import GhostIcon from '@lucide/svelte/icons/ghost';
-	import LogOutIcon from '@lucide/svelte/icons/log-out';
-	import StatusCard from '#lib/components/status-card.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
-	import StatsCard from '#lib/components/stats-card.svelte';
-	import { api, SignedOut, type Settings, type Status } from '#lib/api.js';
+	import TopBar from '#lib/components/top-bar.svelte';
+	import LibraryPanel from '#lib/components/library-panel.svelte';
+	import HomeView from '#lib/components/home-view.svelte';
+	import NowPlayingPanel from '#lib/components/now-playing-panel.svelte';
+	import PlayerBar from '#lib/components/player-bar.svelte';
+	import PlaylistPicker from '#lib/components/playlist-picker.svelte';
+	import { app } from '#lib/app.svelte.js';
 
-	const POLL_MS = 5000;
+	let main = $state<HTMLElement | null>(null);
 
-	let signedOut = $state(false);
-	let status = $state<Status | null>(null);
-	let settings = $state<Settings | null>(null);
-
-	async function refresh() {
-		try {
-			status = await api.status();
-		} catch (e) {
-			if (e instanceof SignedOut) signedOut = true;
-			// Other failures keep the last status; the next poll retries.
-		}
-	}
-
-	// Polls while the tab is visible, and refreshes right away when it comes back.
-	$effect(() => {
-		let timer: ReturnType<typeof setInterval> | undefined;
-		const sync = () => {
-			clearInterval(timer);
-			if (document.visibilityState === 'visible') {
-				refresh();
-				timer = setInterval(refresh, POLL_MS);
-			}
-		};
-		sync();
-		document.addEventListener('visibilitychange', sync);
-		return () => {
-			clearInterval(timer);
-			document.removeEventListener('visibilitychange', sync);
-		};
-	});
-
-	$effect(() => {
-		api.settings().then(
-			(s) => (settings = s),
-			(e) => e instanceof SignedOut && (signedOut = true)
-		);
-	});
+	$effect(() => app.start());
 </script>
 
-<main class="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 sm:py-8">
-	<header class="flex items-center justify-between">
-		<h1 class="flex items-center gap-2 text-lg font-semibold">
-			<GhostIcon class="text-primary" /> ghostlistener
-		</h1>
-		{#if !signedOut}
-			<Button variant="ghost" size="sm" href="/logout" data-sveltekit-reload>
-				<LogOutIcon data-icon="inline-start" /> Sign out
-			</Button>
-		{/if}
-	</header>
-
-	{#if signedOut}
-		<Empty.Root class="border">
-			<Empty.Header>
-				<Empty.Media variant="icon"><GhostIcon /></Empty.Media>
-				<Empty.Title>Sign in to ghostlistener</Empty.Title>
-				<Empty.Description>
+{#if app.signedOut}
+	<main class="grid min-h-dvh place-items-center bg-linear-to-b from-[#2a2a2a] to-background p-6">
+		<div class="flex w-full max-w-md flex-col items-center gap-8 rounded-lg bg-background px-8 py-12 text-center sm:px-12">
+			<GhostIcon class="size-12" />
+			<div class="flex flex-col gap-3">
+				<h1 class="text-3xl font-bold tracking-tight">Log in to ghostlistener</h1>
+				<p class="text-muted-foreground">
 					Use the Spotify account this server is set up for. Other accounts are turned away.
-				</Empty.Description>
-			</Empty.Header>
-			<Empty.Content>
-				<Button href="/login" data-sveltekit-reload>Sign in with Spotify</Button>
-			</Empty.Content>
-		</Empty.Root>
-	{:else}
-		{#if status}
-			<StatusCard {status} />
-		{:else}
-			<Skeleton class="h-36 w-full rounded-xl" />
-		{/if}
-		{#if settings}
-			<SettingsCard bind:settings />
-		{:else}
-			<Skeleton class="h-80 w-full rounded-xl" />
-		{/if}
-		<StatsCard />
-	{/if}
-</main>
+				</p>
+			</div>
+			<Button size="pill" class="w-full" href="/login" data-sveltekit-reload>Continue with Spotify</Button>
+		</div>
+	</main>
+{:else}
+	<div class="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-background">
+		<TopBar onHome={() => main?.scrollTo({ top: 0, behavior: 'smooth' })} />
+		<div class="flex min-h-0 gap-2 lg:px-2">
+			<aside class="hidden w-[clamp(17rem,22vw,26rem)] flex-col rounded-lg bg-card lg:flex" aria-label="Your Library">
+				<LibraryPanel />
+			</aside>
+			<main bind:this={main} class="panel-scroll min-w-0 flex-1 bg-card lg:rounded-lg">
+				<HomeView />
+			</main>
+			<aside class="panel-scroll hidden w-[clamp(18rem,22vw,26rem)] rounded-lg bg-card xl:block" aria-label="Now playing">
+				<NowPlayingPanel />
+			</aside>
+		</div>
+		<PlayerBar />
+	</div>
+	<PlaylistPicker />
+{/if}
