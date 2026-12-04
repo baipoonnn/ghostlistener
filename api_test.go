@@ -6,21 +6,22 @@ import (
 )
 
 func TestSettingsValidate(t *testing.T) {
+	q := func(srcs ...Source) Settings { return Settings{GraceMinutes: 5, Sources: srcs} }
 	cases := []struct {
 		s  Settings
 		ok bool
 	}{
 		{Settings{GraceMinutes: 5}, true},
-		{Settings{GraceMinutes: 5, ContextURI: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"}, true},
-		{Settings{GraceMinutes: 5, ContextURI: "spotify:user:exampleuser:collection"}, true},
+		{q(Source{URI: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"}), true},
+		{q(Source{URI: "spotify:user:exampleuser:collection"}), true},
+		{q(Source{URI: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy"}, Source{URI: "spotify:artist:0TnOYISbd1XYRBk9myaseg"}, Source{URI: ""}), true},
+		{q(Source{URI: "spotify:track:2MLORSqi25PiSzUu0dZfqH", Image: "https://i.scdn.co/image/ab67"}), true},
 		{Settings{GraceMinutes: 0}, false},
 		{Settings{GraceMinutes: 500}, false},
-		{Settings{GraceMinutes: 5, ContextURI: "https://evil.example"}, false},
-		{Settings{GraceMinutes: 5, ContextURI: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy"}, true},
-		{Settings{GraceMinutes: 5, ContextURI: "spotify:artist:0TnOYISbd1XYRBk9myaseg"}, true},
-		{Settings{GraceMinutes: 5, ContextURI: "spotify:track:2MLORSqi25PiSzUu0dZfqH"}, false},
-		{Settings{GraceMinutes: 5, ContextImage: "https://i.scdn.co/image/ab67"}, true},
-		{Settings{GraceMinutes: 5, ContextImage: "javascript:alert(1)"}, false},
+		{Settings{GraceMinutes: 5, TurnSongs: -1}, false},
+		{q(Source{URI: "https://evil.example"}), false},
+		{q(Source{URI: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy"}, Source{URI: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy"}), false},
+		{q(Source{URI: "", Image: "javascript:alert(1)"}), false},
 	}
 	for _, c := range cases {
 		if got := c.s.validate() == ""; got != c.ok {

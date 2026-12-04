@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -23,19 +24,36 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
-var contextURIPattern = regexp.MustCompile(`^spotify:((playlist|album|artist):[A-Za-z0-9]{22}|user:[A-Za-z0-9._-]+:collection)$`)
+var (
+	sourceURIPattern = regexp.MustCompile(`^spotify:((playlist|album|artist|track):[A-Za-z0-9]{22}|user:[A-Za-z0-9._-]+:collection)$`)
+	spotifyID        = regexp.MustCompile(`^[A-Za-z0-9]{22}$`)
+)
 
 // validate returns a message for the first invalid field, or "".
 func (s Settings) validate() string {
 	switch {
 	case s.GraceMinutes < 1 || s.GraceMinutes > 120:
 		return "grace_minutes must be between 1 and 120"
-	case s.ContextURI != "" && !contextURIPattern.MatchString(s.ContextURI):
-		return "context_uri must be a Spotify playlist, album or artist URI, or empty for Liked Songs"
-	case utf8.RuneCountInString(s.ContextName) > 200:
-		return "context_name must be at most 200 characters"
-	case len(s.ContextImage) > 500 || s.ContextImage != "" && !strings.HasPrefix(s.ContextImage, "https://"):
-		return "context_image must be an https URL"
+	case s.TurnSongs < 0 || s.TurnSongs > 100:
+		return "turn_songs must be between 0 and 100"
+	case len(s.Sources) > 50:
+		return "the queue holds at most 50 entries"
+	}
+	seen := map[string]bool{}
+	for _, src := range s.Sources {
+		switch {
+		case src.URI != "" && !sourceURIPattern.MatchString(src.URI):
+			return "each queue entry must be a Spotify playlist, album, artist or song URI, or empty for Liked Songs"
+		case seen[src.URI]:
+			return "the queue has the same entry twice"
+		case utf8.RuneCountInString(src.Name) > 200:
+			return "queue entry names must be at most 200 characters"
+		case len(src.Image) > 500 || src.Image != "" && !strings.HasPrefix(src.Image, "https://"):
+			return "queue entry images must be https URLs"
+		case src.Tracks < 0:
+			return "queue entry track counts can't be negative"
+		}
+		seen[src.URI] = true
 	}
 	return ""
 }
@@ -62,6 +80,10 @@ func (h *apiHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
 		return
 	}
+	if s.Sources == nil {
+		s.Sources = []Source{}
+	}
+	s.ContextURI, s.ContextName, s.ContextImage = "", "", "" // pre-queue fields
 	if msg := s.validate(); msg != "" {
 		writeError(w, http.StatusUnprocessableEntity, msg)
 		return
@@ -71,7 +93,7 @@ func (h *apiHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save settings")
 		return
 	}
-	slog.Info("settings changed", "enabled", s.Enabled, "context", s.ContextURI, "grace_minutes", s.GraceMinutes)
+	slog.Info("settings changed", "enabled", s.Enabled, "sources", len(s.Sources), "shuffle", s.Shuffle, "grace_minutes", s.GraceMinutes)
 	writeJSON(w, http.StatusOK, s)
 }
 
@@ -136,6 +158,23 @@ type SearchItem struct {
 	AlbumName  string `json:"album_name,omitempty"`
 	AlbumImage string `json:"album_image,omitempty"`
 	DurationMS int    `json:"duration_ms,omitempty"`
+	Tracks     int    `json:"tracks,omitempty"` // albums and playlists: how many songs
+}
+
+func trackItem(t *Track) SearchItem {
+	img := midImage(t.Album.Images)
+	return SearchItem{
+		URI: t.URI, Name: t.Name, Detail: t.ArtistNames(), Image: img,
+		AlbumURI: t.Album.URI, AlbumName: t.Album.Name, AlbumImage: img, DurationMS: t.DurationMS,
+	}
+}
+
+func albumItem(a *Album) SearchItem {
+	detail := artistNames(a.Artists)
+	if len(a.ReleaseDate) >= 4 {
+		detail = a.ReleaseDate[:4] + " · " + detail
+	}
+	return SearchItem{URI: a.URI, Name: a.Name, Detail: detail, Image: midImage(a.Images), Tracks: a.TotalTracks}
 }
 
 type SearchResults struct {
@@ -149,11 +188,7 @@ func toSearchResults(r *SearchResponse) SearchResults {
 	out := SearchResults{Tracks: []SearchItem{}, Artists: []SearchItem{}, Albums: []SearchItem{}, Playlists: []SearchItem{}}
 	for _, t := range r.Tracks.Items {
 		if t != nil {
-			img := midImage(t.Album.Images)
-			out.Tracks = append(out.Tracks, SearchItem{
-				URI: t.URI, Name: t.Name, Detail: t.ArtistNames(), Image: img,
-				AlbumURI: t.Album.URI, AlbumName: t.Album.Name, AlbumImage: img, DurationMS: t.DurationMS,
-			})
+			out.Tracks = append(out.Tracks, trackItem(t))
 		}
 	}
 	for _, a := range r.Artists.Items {
@@ -163,16 +198,14 @@ func toSearchResults(r *SearchResponse) SearchResults {
 	}
 	for _, a := range r.Albums.Items {
 		if a != nil {
-			detail := artistNames(a.Artists)
-			if len(a.ReleaseDate) >= 4 {
-				detail = a.ReleaseDate[:4] + " · " + detail
-			}
-			out.Albums = append(out.Albums, SearchItem{URI: a.URI, Name: a.Name, Detail: detail, Image: midImage(a.Images)})
+			out.Albums = append(out.Albums, albumItem(a))
 		}
 	}
 	for _, p := range r.Playlists.Items {
 		if p != nil {
-			out.Playlists = append(out.Playlists, SearchItem{URI: p.URI, Name: p.Name, Detail: "By " + p.Owner.DisplayName, Image: midImage(p.Images)})
+			out.Playlists = append(out.Playlists, SearchItem{
+				URI: p.URI, Name: p.Name, Detail: "By " + p.Owner.DisplayName, Image: midImage(p.Images), Tracks: p.Items.Total,
+			})
 		}
 	}
 	return out
@@ -184,15 +217,97 @@ func (h *apiHandlers) search(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "q must be 1 to 200 characters")
 		return
 	}
-	res, err := h.api.Search(r.Context(), q)
-	if errors.Is(err, errNotLinked) {
-		writeError(w, http.StatusConflict, err.Error())
-		return
-	}
-	if err != nil {
-		slog.Warn("search failed", "err", err)
-		writeError(w, http.StatusBadGateway, "Spotify search failed, try again")
+	res, err := h.api.Search(r.Context(), q, "track,artist,album,playlist")
+	if upstream(w, err, "Spotify search failed, try again") {
 		return
 	}
 	writeJSON(w, http.StatusOK, toSearchResults(res))
+}
+
+// upstream answers for a failed Spotify call and reports whether it did.
+func upstream(w http.ResponseWriter, err error, msg string) bool {
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, errNotLinked):
+		writeError(w, http.StatusConflict, err.Error())
+	default:
+		slog.Warn(msg, "err", err)
+		writeError(w, http.StatusBadGateway, msg)
+	}
+	return true
+}
+
+type ArtistPage struct {
+	Artist  SearchItem   `json:"artist"`
+	Popular []SearchItem `json:"popular"`
+	Albums  []SearchItem `json:"albums"`
+	Singles []SearchItem `json:"singles"`
+}
+
+func (h *apiHandlers) artist(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !spotifyID.MatchString(id) {
+		writeError(w, http.StatusBadRequest, "not a Spotify artist ID")
+		return
+	}
+	ar, err := h.api.Artist(r.Context(), id)
+	if upstream(w, err, "Spotify did not return that artist, try again") {
+		return
+	}
+	albums, err := h.api.ArtistAlbums(r.Context(), id)
+	if upstream(w, err, "Spotify did not return that artist's releases, try again") {
+		return
+	}
+	page := ArtistPage{
+		Artist:  SearchItem{URI: ar.URI, Name: ar.Name, Detail: "Artist", Image: midImage(ar.Images)},
+		Popular: []SearchItem{}, Albums: []SearchItem{}, Singles: []SearchItem{},
+	}
+	for _, al := range albums {
+		switch {
+		case al == nil:
+		case al.AlbumType == "single":
+			page.Singles = append(page.Singles, albumItem(al))
+		default:
+			page.Albums = append(page.Albums, albumItem(al))
+		}
+	}
+	// Spotify no longer gives apps an artist's top tracks, but its search ranks
+	// by popularity, so the artist's best matches stand in for them.
+	q := `artist:"` + strings.ReplaceAll(ar.Name, `"`, "") + `"`
+	if res, err := h.api.Search(r.Context(), q, "track"); err != nil {
+		slog.Warn("popular tracks search failed", "err", err)
+	} else {
+		for _, t := range res.Tracks.Items {
+			if t != nil && slices.ContainsFunc(t.Artists, func(a Artist) bool { return a.URI == ar.URI }) {
+				page.Popular = append(page.Popular, trackItem(t))
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+type AlbumPage struct {
+	Album  SearchItem   `json:"album"`
+	Tracks []SearchItem `json:"tracks"`
+}
+
+func (h *apiHandlers) album(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !spotifyID.MatchString(id) {
+		writeError(w, http.StatusBadRequest, "not a Spotify album ID")
+		return
+	}
+	al, err := h.api.Album(r.Context(), id)
+	if upstream(w, err, "Spotify did not return that album, try again") {
+		return
+	}
+	page := AlbumPage{Album: albumItem(&al.Album), Tracks: []SearchItem{}}
+	for _, t := range al.Tracks.Items {
+		if t != nil {
+			t.Album = al.Album // album tracks come without their album
+			page.Tracks = append(page.Tracks, trackItem(t))
+		}
+	}
+	writeJSON(w, http.StatusOK, page)
 }

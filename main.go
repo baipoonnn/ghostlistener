@@ -62,6 +62,8 @@ func routes(auth *Auth, h *apiHandlers) http.Handler {
 	mux.HandleFunc("PUT /api/settings", auth.require(h.putSettings))
 	mux.HandleFunc("GET /api/playlists", auth.require(h.playlists))
 	mux.HandleFunc("GET /api/search", auth.require(h.search))
+	mux.HandleFunc("GET /api/artists/{id}", auth.require(h.artist))
+	mux.HandleFunc("GET /api/albums/{id}", auth.require(h.album))
 	mux.HandleFunc("GET /api/stats", auth.require(h.stats))
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no such API endpoint")

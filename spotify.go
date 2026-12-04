@@ -201,6 +201,8 @@ func artistNames(artists []Artist) string {
 type Album struct {
 	URI         string   `json:"uri"`
 	Name        string   `json:"name"`
+	AlbumType   string   `json:"album_type"` // album, single or compilation
+	TotalTracks int      `json:"total_tracks"`
 	ReleaseDate string   `json:"release_date"`
 	Images      []Image  `json:"images"`
 	Artists     []Artist `json:"artists"`
@@ -292,9 +294,49 @@ type SearchResponse struct {
 	} `json:"playlists"`
 }
 
-// Search asks Spotify's catalog. Dev Mode apps get at most 10 hits per type.
-func (a *API) Search(ctx context.Context, q string) (*SearchResponse, error) {
+// Search asks Spotify's catalog for the given comma-separated types. Dev Mode
+// apps get at most 10 hits per type.
+func (a *API) Search(ctx context.Context, q, types string) (*SearchResponse, error) {
 	var r SearchResponse
-	_, err := a.do(ctx, http.MethodGet, "search?type=track,artist,album,playlist&limit=10&q="+url.QueryEscape(q), &r)
+	_, err := a.do(ctx, http.MethodGet, "search?type="+types+"&limit=10&q="+url.QueryEscape(q), &r)
 	return &r, err
+}
+
+func (a *API) Artist(ctx context.Context, id string) (Artist, error) {
+	var ar Artist
+	_, err := a.do(ctx, http.MethodGet, "artists/"+id, &ar)
+	return ar, err
+}
+
+// ArtistAlbums lists an artist's albums and singles, newest first. Dev Mode
+// pages hold at most 10, so this stops after 50.
+func (a *API) ArtistAlbums(ctx context.Context, id string) ([]*Album, error) {
+	var all []*Album
+	path := "artists/" + id + "/albums?include_groups=album,single&limit=10"
+	for path != "" && len(all) < 50 {
+		var page struct {
+			Items []*Album `json:"items"`
+			Next  string   `json:"next"`
+		}
+		if _, err := a.do(ctx, http.MethodGet, path, &page); err != nil {
+			return all, err
+		}
+		all = append(all, page.Items...)
+		path = strings.TrimPrefix(page.Next, apiBase)
+	}
+	return all, nil
+}
+
+// AlbumFull is GET /albums/{id}: the album and its first page of tracks.
+type AlbumFull struct {
+	Album
+	Tracks struct {
+		Items []*Track `json:"items"`
+	} `json:"tracks"`
+}
+
+func (a *API) Album(ctx context.Context, id string) (*AlbumFull, error) {
+	var al AlbumFull
+	_, err := a.do(ctx, http.MethodGet, "albums/"+id, &al)
+	return &al, err
 }
