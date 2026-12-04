@@ -1,0 +1,12 @@
+# Soloist, Spotify's own headless player, with a silent PulseAudio output.
+# The binary comes from Spotify's CDN at build time: it may not be
+# redistributed, and each build expires after 89 days, so rebuild monthly
+# (ghost-soloist-update.timer does).
+FROM debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils curl ca-certificates procps \
+ && rm -rf /var/lib/apt/lists/* && useradd -m -u 1000 sol
+RUN curl --fail --location -o /tmp/s.tgz https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz \
+ && tar -xzf /tmp/s.tgz -C /tmp && install -m 755 /tmp/soloist /usr/local/bin/soloist && rm -rf /tmp/*
+COPY start.sh /start.sh
+USER sol
+CMD ["sh", "/start.sh"]

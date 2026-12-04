@@ -1,0 +1,16 @@
+# systemd user unit: ~/.config/systemd/user/ghostlistener.service
+[Unit]
+Description=ghostlistener, plays Spotify while you're away
+Wants=ghost-soloist.service
+After=ghost-soloist.service network-online.target
+
+[Service]
+WorkingDirectory=%h/ghostlistener
+EnvironmentFile=%h/ghostlistener/ghostlistener.env
+ExecStart=%h/ghostlistener/ghostlistener
+Restart=always
+RestartSec=5
+MemoryMax=256M
+
+[Install]
+WantedBy=default.target
