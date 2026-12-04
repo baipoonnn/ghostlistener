@@ -10,10 +10,14 @@
 </script>
 
 <header class="flex items-center gap-2 px-2 py-2 sm:px-4">
-	<span class="grid size-12 shrink-0 place-items-center" aria-hidden="true">
+	<button
+		type="button"
+		class="target grid size-12 shrink-0 place-items-center rounded-full hover:scale-105 focus-visible:outline-2 focus-visible:outline-foreground"
+		aria-label="ghostlistener home"
+		onclick={() => app.setQuery('')}
+	>
 		<GhostIcon class="size-8" />
-	</span>
-	<span class="sr-only">ghostlistener</span>
+	</button>
 
 	<div class="flex min-w-0 flex-1 items-center justify-center gap-2">
 		<search class="w-full max-w-[474px] min-w-0">

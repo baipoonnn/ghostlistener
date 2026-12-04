@@ -12,9 +12,10 @@
 	import { app } from '#lib/app.svelte.js';
 
 	let main = $state<HTMLElement | null>(null);
-	// A new artist or album page starts at the top, like any page.
+	// A new page (home, search, artist, album) starts at the top.
 	$effect(() => {
 		void app.page;
+		void !app.query.trim();
 		main?.scrollTo(0, 0);
 	});
 

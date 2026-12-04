@@ -178,6 +178,7 @@
 					x="date"
 					axis
 					seriesLayout="stack"
+					padding={{ top: 8, right: 4, bottom: 'auto', left: 'auto' }}
 					series={[
 						{ key: 'ghost', label: chartConfig.ghost.label, color: chartConfig.ghost.color },
 						{ key: 'you', label: chartConfig.you.label, color: chartConfig.you.color }
