@@ -45,7 +45,9 @@ func main() {
 	mux.HandleFunc("PUT /api/settings", auth.require(h.putSettings))
 	mux.HandleFunc("GET /api/playlists", auth.require(h.playlists))
 	mux.HandleFunc("GET /api/stats", auth.require(h.stats))
-	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { writeError(w, http.StatusNotFound, "no such API endpoint") })
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "no such API endpoint")
+	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) })
 
 	// Refuses cross-site non-GET requests (CSRF) using Sec-Fetch-Site / Origin.
