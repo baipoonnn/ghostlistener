@@ -2,8 +2,7 @@
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
-	import PlayIcon from '@lucide/svelte/icons/play';
-	import PauseIcon from '@lucide/svelte/icons/pause';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import { app } from '#lib/app.svelte.js';
 	import { countdown } from '#lib/format.js';
@@ -95,20 +94,9 @@
 				Continue with Spotify
 			</Button>
 		{:else if settings}
-			<div class="flex items-center gap-4">
-				<Button
-					size="play"
-					aria-pressed={settings.enabled}
-					aria-label={settings.enabled ? 'Turn ghost off' : 'Turn ghost on'}
-					onclick={() => app.setEnabled(!settings.enabled)}
-				>
-					{#if settings.enabled}<PauseIcon fill="currentColor" />{:else}<PlayIcon
-							fill="currentColor"
-							class="translate-x-px"
-						/>{/if}
-				</Button>
+			<div class="flex items-center justify-between gap-4 rounded-lg bg-black/30 p-4">
 				<div class="flex min-w-0 flex-col">
-					<span class="font-bold">{settings.enabled ? 'On' : 'Off'}</span>
+					<label for="ghost-enabled" class="font-bold">Ghost {settings.enabled ? 'on' : 'off'}</label>
 					<span class="truncate text-sm text-muted-foreground">
 						{settings.enabled ? 'Plays' : 'Would play'}
 						<button
@@ -118,6 +106,12 @@
 						>
 					</span>
 				</div>
+				<Switch
+					id="ghost-enabled"
+					class="scale-125"
+					checked={settings.enabled}
+					onCheckedChange={(on) => app.setEnabled(on)}
+				/>
 			</div>
 
 			<div class="flex flex-col gap-2">
