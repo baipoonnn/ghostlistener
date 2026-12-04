@@ -7,20 +7,32 @@ export interface SoloistState {
 	logged_in: boolean;
 	active: boolean;
 	status: string;
+	track_uri?: string;
 	track_name: string;
 	artists: string;
 	duration_ms: number;
 	position_ms: number;
+	position_at?: string;
+	speed?: number;
 }
 
 export interface Status {
 	mode: Mode;
 	starts_in_seconds?: number;
 	remote_device?: string;
+	remote_device_type?: string;
 	remote_track?: string;
+	remote_track_name?: string;
+	remote_artists?: string;
+	remote_album?: string;
+	remote_album_art?: string;
+	remote_progress_ms?: number;
+	remote_duration_ms?: number;
 	remote_playing: boolean;
 	soloist: SoloistState;
 	device_name: string;
+	account_id?: string;
+	poll_seconds?: number;
 	last_error?: string;
 	updated_at: string;
 }
@@ -35,6 +47,16 @@ export interface Playlist {
 	uri: string;
 	name: string;
 	image?: string;
+	track_count?: number;
+	owner?: string;
+}
+
+export interface DayStat {
+	date: string;
+	afk_ms: number;
+	user_ms: number;
+	afk_streams: number;
+	user_streams: number;
 }
 
 export interface CountItem {
@@ -42,16 +64,51 @@ export interface CountItem {
 	detail?: string;
 	plays: number;
 	afk_plays: number;
+	total_ms: number;
+	afk_ms: number;
+}
+
+export interface HourStat {
+	hour: number;
+	afk_ms: number;
+	user_ms: number;
+	streams: number;
+}
+
+export interface DeviceStat {
+	name: string;
+	streams: number;
+	afk_streams: number;
+	total_ms: number;
+	afk_ms: number;
+}
+
+export interface RecentPlay {
+	started_at: string;
+	name: string;
+	artists: string;
+	duration_ms: number;
+	played_ms: number;
+	device: string;
+	afk_ms: number;
+	afk: boolean;
 }
 
 export interface Stats {
-	days: { date: string; afk_ms: number; user_ms: number }[];
+	days: DayStat[];
 	streams: number;
 	afk_streams: number;
 	afk_ms: number;
 	user_ms: number;
+	unique_tracks: number;
+	unique_artists: number;
+	active_days: number;
+	current_streak_days: number;
 	top_tracks: CountItem[];
 	top_artists: CountItem[];
+	hours: HourStat[];
+	devices: DeviceStat[];
+	recent: RecentPlay[];
 }
 
 /** Thrown when the session cookie is missing or expired. */
