@@ -96,7 +96,9 @@ func (a *API) accessToken(ctx context.Context, force bool) (string, error) {
 }
 
 // do sends one Web API request. It refreshes the token once on 401, waits out
-// 429 Retry-After and retries 5xx with backoff. out may be nil. A 204 leaves out untouched.
+// a short 429 Retry-After and retries 5xx with backoff. out may be nil. A 204
+// leaves out untouched. A long Retry-After fails at once: Spotify has asked
+// for hours before, and a request held that long ties up the browser too.
 func (a *API) do(ctx context.Context, method, path string, out any) (status int, err error) {
 	backoff := time.Second
 	refreshed := false
@@ -130,7 +132,10 @@ func (a *API) do(ctx context.Context, method, path string, out any) (status int,
 			if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
 				wait = time.Duration(s) * time.Second
 			}
-			if !sleepCtx(ctx, min(wait, 5*time.Minute)) {
+			if wait > 10*time.Second {
+				return resp.StatusCode, fmt.Errorf("Spotify is limiting requests; try again in %s", wait.Round(time.Minute))
+			}
+			if !sleepCtx(ctx, wait) {
 				return resp.StatusCode, ctx.Err()
 			}
 			continue

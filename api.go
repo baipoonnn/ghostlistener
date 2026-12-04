@@ -7,6 +7,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -176,9 +178,17 @@ func (h *apiHandlers) playlists(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
+	cache := filepath.Join(h.store.dir, "playlists.json")
 	if err != nil {
+		// Serve the last list that worked: Spotify can refuse this for hours.
+		if b, rerr := os.ReadFile(cache); rerr == nil {
+			slog.Warn("listing playlists failed, serving the saved list", "err", err)
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(b)
+			return
+		}
 		slog.Warn("listing playlists failed", "err", err)
-		writeError(w, http.StatusBadGateway, "Spotify did not return your playlists, try again")
+		writeError(w, http.StatusBadGateway, "Spotify did not return your playlists: "+err.Error())
 		return
 	}
 	out := []PlaylistOption{{URI: "", Name: "Liked Songs"}}
@@ -193,6 +203,9 @@ func (h *apiHandlers) playlists(w http.ResponseWriter, r *http.Request) {
 			o.Image = p.Images[0].URL
 		}
 		out = append(out, o)
+	}
+	if b, err := json.Marshal(out); err == nil {
+		os.WriteFile(cache, b, 0o600)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
