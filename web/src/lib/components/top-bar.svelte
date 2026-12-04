@@ -3,6 +3,7 @@
 	import GhostIcon from '@lucide/svelte/icons/ghost';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
+	import XIcon from '@lucide/svelte/icons/x';
 	import { app } from '#lib/app.svelte.js';
 
 	const account = $derived(app.status?.account_id ?? '');
@@ -15,14 +16,35 @@
 	<span class="sr-only">ghostlistener</span>
 
 	<div class="flex min-w-0 flex-1 items-center justify-center gap-2">
-		<button
-			type="button"
-			class="group flex h-12 w-full max-w-[474px] min-w-0 items-center gap-3 rounded-full bg-elevated px-3 text-left text-muted-foreground outline-none hover:bg-highlight hover:ring-1 hover:ring-[#3e3e3e] focus-visible:ring-2 focus-visible:ring-foreground"
-			onclick={() => (app.pickerOpen = true)}
-		>
-			<SearchIcon class="size-6 shrink-0 group-hover:text-foreground" />
-			<span class="truncate">What should ghost play?</span>
-		</button>
+		<search class="w-full max-w-[474px] min-w-0">
+			<label
+				class="group flex h-12 items-center gap-3 rounded-full bg-elevated px-3 text-muted-foreground hover:bg-highlight hover:ring-1 hover:ring-[#3e3e3e] focus-within:ring-2 focus-within:ring-foreground"
+			>
+				<SearchIcon class="size-6 shrink-0 group-focus-within:text-foreground group-hover:text-foreground" />
+				<span class="sr-only">Search Spotify for something ghost should play</span>
+				<input
+					type="search"
+					placeholder="What should ghost play?"
+					autocomplete="off"
+					spellcheck="false"
+					enterkeyhint="search"
+					class="h-full min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
+					value={app.query}
+					oninput={(e) => app.setQuery(e.currentTarget.value)}
+					onkeydown={(e) => e.key === 'Escape' && app.setQuery('')}
+				/>
+				{#if app.query}
+					<button
+						type="button"
+						class="grid size-8 shrink-0 place-items-center rounded-full hover:text-foreground"
+						aria-label="Clear search"
+						onclick={() => app.setQuery('')}
+					>
+						<XIcon class="size-5" />
+					</button>
+				{/if}
+			</label>
+		</search>
 	</div>
 
 	<DropdownMenu.Root>

@@ -4,6 +4,7 @@
 	import TopBar from '#lib/components/top-bar.svelte';
 	import LibraryPanel from '#lib/components/library-panel.svelte';
 	import HomeView from '#lib/components/home-view.svelte';
+	import SearchView from '#lib/components/search-view.svelte';
 	import NowPlayingPanel from '#lib/components/now-playing-panel.svelte';
 	import PlaylistPicker from '#lib/components/playlist-picker.svelte';
 	import { app } from '#lib/app.svelte.js';
@@ -32,7 +33,11 @@
 				<LibraryPanel />
 			</aside>
 			<main class="panel-scroll min-w-0 flex-1 bg-card lg:rounded-lg">
-				<HomeView />
+				{#if app.query.trim()}
+					<SearchView />
+				{:else}
+					<HomeView />
+				{/if}
 			</main>
 			<aside class="panel-scroll hidden w-[clamp(18rem,22vw,26rem)] rounded-lg bg-card xl:block" aria-label="Now playing">
 				<NowPlayingPanel />
