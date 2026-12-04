@@ -13,7 +13,6 @@
 				ghost: "hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 aria-expanded:bg-muted aria-expanded:text-foreground",
 				destructive: "bg-destructive/10 hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/20 text-destructive focus-visible:border-destructive/40 dark:hover:bg-destructive/30",
 				link: "text-primary underline-offset-4 hover:underline",
-				inverse: "bg-foreground text-background hover:bg-foreground/90",
 			},
 			size: {
 				default: "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
@@ -24,10 +23,8 @@
 				"icon-xs": "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
 				"icon-sm": "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
 				"icon-lg": "size-9",
-				// Spotify-style pill and round play button; they grow a little on hover.
+				// Spotify-style pill button; it grows a little on hover.
 				pill: "min-h-[max(3rem,var(--target-size))] gap-2 rounded-full px-8 text-base font-bold hover:scale-[1.04]",
-				"play-sm": "size-8 min-h-[var(--target-size)] min-w-[var(--target-size)] rounded-full hover:scale-[1.06] [&_svg:not([class*='size-'])]:size-4",
-				play: "size-12 min-h-[var(--target-size)] min-w-[var(--target-size)] rounded-full hover:scale-[1.04] [&_svg:not([class*='size-'])]:size-5",
 			},
 		},
 		defaultVariants: {

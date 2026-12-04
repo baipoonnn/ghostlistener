@@ -5,11 +5,8 @@
 	import LibraryPanel from '#lib/components/library-panel.svelte';
 	import HomeView from '#lib/components/home-view.svelte';
 	import NowPlayingPanel from '#lib/components/now-playing-panel.svelte';
-	import PlayerBar from '#lib/components/player-bar.svelte';
 	import PlaylistPicker from '#lib/components/playlist-picker.svelte';
 	import { app } from '#lib/app.svelte.js';
-
-	let main = $state<HTMLElement | null>(null);
 
 	$effect(() => app.start());
 </script>
@@ -28,20 +25,19 @@
 		</div>
 	</main>
 {:else}
-	<div class="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-background">
-		<TopBar onHome={() => main?.scrollTo({ top: 0, behavior: 'smooth' })} />
+	<div class="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] pb-2 bg-background">
+		<TopBar />
 		<div class="flex min-h-0 gap-2 lg:px-2">
 			<aside class="hidden w-[clamp(17rem,22vw,26rem)] flex-col rounded-lg bg-card lg:flex" aria-label="Your Library">
 				<LibraryPanel />
 			</aside>
-			<main bind:this={main} class="panel-scroll min-w-0 flex-1 bg-card lg:rounded-lg">
+			<main class="panel-scroll min-w-0 flex-1 bg-card lg:rounded-lg">
 				<HomeView />
 			</main>
 			<aside class="panel-scroll hidden w-[clamp(18rem,22vw,26rem)] rounded-lg bg-card xl:block" aria-label="Now playing">
 				<NowPlayingPanel />
 			</aside>
 		</div>
-		<PlayerBar />
 	</div>
 	<PlaylistPicker />
 {/if}
