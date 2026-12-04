@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import GhostIcon from '@lucide/svelte/icons/ghost';
 	import TopBar from '#lib/components/top-bar.svelte';
@@ -19,7 +20,9 @@
 		main?.scrollTo(0, 0);
 	});
 
-	$effect(() => app.start());
+	// onMount, not $effect: start() reads state (the last status), and an effect
+	// would rerun it on every change, reloading everything in a tight loop.
+	onMount(() => app.start());
 </script>
 
 {#if app.signedOut}
