@@ -56,12 +56,13 @@ func decide(o Observation, m *Memory) Decision {
 	}
 
 	// Trust only progress that moves: the Web API can say is_playing while a
-	// player is stuck at 0 (seen with librespot in Phase 0).
+	// player is stuck at 0 (seen with librespot in Phase 0). Moving back counts
+	// too: a song on repeat, or a seek, starts the same track over.
 	r := o.Remote
 	playing := r != nil && r.IsPlaying && r.Item != nil
 	progressing := false
 	if playing {
-		progressing = r.Item.URI != m.LastTrack || r.ProgressMS > m.LastProgress
+		progressing = r.Item.URI != m.LastTrack || r.ProgressMS != m.LastProgress
 		m.LastTrack, m.LastProgress = r.Item.URI, r.ProgressMS
 	} else {
 		m.LastTrack, m.LastProgress = "", 0

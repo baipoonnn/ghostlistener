@@ -41,6 +41,8 @@ func TestDecide(t *testing.T) {
 	step("grace over: take over", Observation{Now: at(7), Remote: remote("phone", "a", 61000, false)}, ModeIdle, true)
 	step("afk playing", Observation{Now: at(8), Remote: remote("ghost", "b", 5000, true)}, ModeAFK, false)
 	step("afk next track", Observation{Now: at(9), Remote: remote("ghost", "c", 2000, true)}, ModeAFK, false)
+	step("afk song repeats", Observation{Now: at(9), Remote: remote("ghost", "c", 1000, true)}, ModeAFK, false)
+	step("afk plays on", Observation{Now: at(9), Remote: remote("ghost", "c", 2000, true)}, ModeAFK, false)
 	step("afk stalls at same spot", Observation{Now: at(10), Remote: remote("ghost", "c", 2000, true)}, ModeIdle, false)
 	step("stall past grace: restart", Observation{Now: at(15), Remote: remote("ghost", "c", 2000, true)}, ModeIdle, true)
 	step("restart failed: cooldown", Observation{Now: at(16), Remote: nil}, ModeIdle, false)
