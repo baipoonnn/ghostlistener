@@ -19,8 +19,11 @@ type Token struct {
 
 type Settings struct {
 	Enabled      bool   `json:"enabled"`
-	ContextURI   string `json:"context_uri"` // playlist to play; empty means Liked Songs
+	ContextURI   string `json:"context_uri"` // playlist, album or artist; empty means Liked Songs
 	GraceMinutes int    `json:"grace_minutes"`
+	// Shown on the dashboard, since albums and artists are not in the playlist list.
+	ContextName  string `json:"context_name,omitempty"`
+	ContextImage string `json:"context_image,omitempty"`
 }
 
 // State is everything that must survive a restart, except the play log.

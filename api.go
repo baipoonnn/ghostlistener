@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 )
 
 // writeJSON sends v as JSON. Errors are sent as {"error": "..."}.
@@ -21,7 +23,7 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
-var contextURIPattern = regexp.MustCompile(`^spotify:(playlist:[A-Za-z0-9]{22}|user:[A-Za-z0-9._-]+:collection)$`)
+var contextURIPattern = regexp.MustCompile(`^spotify:((playlist|album|artist):[A-Za-z0-9]{22}|user:[A-Za-z0-9._-]+:collection)$`)
 
 // validate returns a message for the first invalid field, or "".
 func (s Settings) validate() string {
@@ -29,7 +31,11 @@ func (s Settings) validate() string {
 	case s.GraceMinutes < 1 || s.GraceMinutes > 120:
 		return "grace_minutes must be between 1 and 120"
 	case s.ContextURI != "" && !contextURIPattern.MatchString(s.ContextURI):
-		return "context_uri must be a Spotify playlist URI, or empty for Liked Songs"
+		return "context_uri must be a Spotify playlist, album or artist URI, or empty for Liked Songs"
+	case utf8.RuneCountInString(s.ContextName) > 200:
+		return "context_name must be at most 200 characters"
+	case len(s.ContextImage) > 500 || s.ContextImage != "" && !strings.HasPrefix(s.ContextImage, "https://"):
+		return "context_image must be an https URL"
 	}
 	return ""
 }
@@ -117,4 +123,76 @@ func (h *apiHandlers) stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+// SearchItem is one search hit, shaped for the dashboard.
+type SearchItem struct {
+	URI    string `json:"uri"`
+	Name   string `json:"name"`
+	Detail string `json:"detail,omitempty"`
+	Image  string `json:"image,omitempty"`
+	// Songs only: ghost plays whole contexts, so picking a song plays its album.
+	AlbumURI   string `json:"album_uri,omitempty"`
+	AlbumName  string `json:"album_name,omitempty"`
+	AlbumImage string `json:"album_image,omitempty"`
+	DurationMS int    `json:"duration_ms,omitempty"`
+}
+
+type SearchResults struct {
+	Tracks    []SearchItem `json:"tracks"`
+	Artists   []SearchItem `json:"artists"`
+	Albums    []SearchItem `json:"albums"`
+	Playlists []SearchItem `json:"playlists"`
+}
+
+func toSearchResults(r *SearchResponse) SearchResults {
+	out := SearchResults{Tracks: []SearchItem{}, Artists: []SearchItem{}, Albums: []SearchItem{}, Playlists: []SearchItem{}}
+	for _, t := range r.Tracks.Items {
+		if t != nil {
+			img := midImage(t.Album.Images)
+			out.Tracks = append(out.Tracks, SearchItem{
+				URI: t.URI, Name: t.Name, Detail: t.ArtistNames(), Image: img,
+				AlbumURI: t.Album.URI, AlbumName: t.Album.Name, AlbumImage: img, DurationMS: t.DurationMS,
+			})
+		}
+	}
+	for _, a := range r.Artists.Items {
+		if a != nil {
+			out.Artists = append(out.Artists, SearchItem{URI: a.URI, Name: a.Name, Detail: "Artist", Image: midImage(a.Images)})
+		}
+	}
+	for _, a := range r.Albums.Items {
+		if a != nil {
+			detail := artistNames(a.Artists)
+			if len(a.ReleaseDate) >= 4 {
+				detail = a.ReleaseDate[:4] + " · " + detail
+			}
+			out.Albums = append(out.Albums, SearchItem{URI: a.URI, Name: a.Name, Detail: detail, Image: midImage(a.Images)})
+		}
+	}
+	for _, p := range r.Playlists.Items {
+		if p != nil {
+			out.Playlists = append(out.Playlists, SearchItem{URI: p.URI, Name: p.Name, Detail: "By " + p.Owner.DisplayName, Image: midImage(p.Images)})
+		}
+	}
+	return out
+}
+
+func (h *apiHandlers) search(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" || utf8.RuneCountInString(q) > 200 {
+		writeError(w, http.StatusBadRequest, "q must be 1 to 200 characters")
+		return
+	}
+	res, err := h.api.Search(r.Context(), q)
+	if errors.Is(err, errNotLinked) {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	if err != nil {
+		slog.Warn("search failed", "err", err)
+		writeError(w, http.StatusBadGateway, "Spotify search failed, try again")
+		return
+	}
+	writeJSON(w, http.StatusOK, toSearchResults(res))
 }

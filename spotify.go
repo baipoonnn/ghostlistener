@@ -171,28 +171,50 @@ func (a *API) Me(ctx context.Context) (Me, error) {
 	return m, err
 }
 
-type Track struct {
-	URI        string `json:"uri"`
-	Name       string `json:"name"`
-	DurationMS int    `json:"duration_ms"`
-	Artists    []struct {
-		Name string `json:"name"`
-	} `json:"artists"`
-	Album struct {
-		Name   string `json:"name"`
-		Images []struct {
-			URL string `json:"url"`
-		} `json:"images"`
-	} `json:"album"`
+// Image is one size of Spotify artwork, largest first in every list.
+type Image struct {
+	URL string `json:"url"`
 }
 
-func (t Track) ArtistNames() string {
-	names := make([]string, len(t.Artists))
-	for i, a := range t.Artists {
+// midImage picks the middle size (about 300 px), big enough for cards.
+func midImage(imgs []Image) string {
+	if len(imgs) == 0 {
+		return ""
+	}
+	return imgs[len(imgs)/2].URL
+}
+
+type Artist struct {
+	URI    string  `json:"uri"`
+	Name   string  `json:"name"`
+	Images []Image `json:"images"`
+}
+
+func artistNames(artists []Artist) string {
+	names := make([]string, len(artists))
+	for i, a := range artists {
 		names[i] = a.Name
 	}
 	return strings.Join(names, ", ")
 }
+
+type Album struct {
+	URI         string   `json:"uri"`
+	Name        string   `json:"name"`
+	ReleaseDate string   `json:"release_date"`
+	Images      []Image  `json:"images"`
+	Artists     []Artist `json:"artists"`
+}
+
+type Track struct {
+	URI        string   `json:"uri"`
+	Name       string   `json:"name"`
+	DurationMS int      `json:"duration_ms"`
+	Artists    []Artist `json:"artists"`
+	Album      Album    `json:"album"`
+}
+
+func (t Track) ArtistNames() string { return artistNames(t.Artists) }
 
 func (t Track) ImageURL() string {
 	if len(t.Album.Images) == 0 {
@@ -223,12 +245,10 @@ func (a *API) Player(ctx context.Context) (*PlayerState, error) {
 }
 
 type Playlist struct {
-	URI    string `json:"uri"`
-	Name   string `json:"name"`
-	Images []struct {
-		URL string `json:"url"`
-	} `json:"images"`
-	Owner struct {
+	URI    string  `json:"uri"`
+	Name   string  `json:"name"`
+	Images []Image `json:"images"`
+	Owner  struct {
 		DisplayName string `json:"display_name"`
 	} `json:"owner"`
 	// Renamed from "tracks" in Spotify's February 2026 Web API changes.
@@ -253,4 +273,28 @@ func (a *API) Playlists(ctx context.Context) ([]Playlist, error) {
 		path = strings.TrimPrefix(page.Next, apiBase)
 	}
 	return all, nil
+}
+
+// SearchResponse is GET /search for songs, artists, albums and playlists.
+// Spotify can return null entries, so every item is a pointer.
+type SearchResponse struct {
+	Tracks struct {
+		Items []*Track `json:"items"`
+	} `json:"tracks"`
+	Artists struct {
+		Items []*Artist `json:"items"`
+	} `json:"artists"`
+	Albums struct {
+		Items []*Album `json:"items"`
+	} `json:"albums"`
+	Playlists struct {
+		Items []*Playlist `json:"items"`
+	} `json:"playlists"`
+}
+
+// Search asks Spotify's catalog. Dev Mode apps get at most 10 hits per type.
+func (a *API) Search(ctx context.Context, q string) (*SearchResponse, error) {
+	var r SearchResponse
+	_, err := a.do(ctx, http.MethodGet, "search?type=track,artist,album,playlist&limit=10&q="+url.QueryEscape(q), &r)
+	return &r, err
 }
