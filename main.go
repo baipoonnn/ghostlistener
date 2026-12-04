@@ -178,11 +178,16 @@ func (c *controller) start(ctx context.Context, st State) error {
 		uri = "spotify:user:" + st.UserID + ":collection"
 	}
 	slog.Info("taking over playback", "context", uri)
-	// Shuffle before play so the first track is random too; again after, in
-	// case Soloist was not the active device when the first call arrived.
-	_ = c.sol.ShuffleRepeat(ctx)
+	if err := c.sol.Activate(ctx); err != nil {
+		return err
+	}
 	if err := c.sol.Play(ctx, uri); err != nil {
 		return err
 	}
-	return c.sol.ShuffleRepeat(ctx)
+	if err := c.sol.ShuffleRepeat(ctx); err != nil {
+		return err
+	}
+	// Play starts at the context's first track even with shuffle on, which
+	// would give that one track a stream on every takeover. Skip to a random one.
+	return c.sol.SkipNext(ctx)
 }

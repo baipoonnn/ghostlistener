@@ -193,8 +193,32 @@ func (s *Soloist) send(ctx context.Context, cmd map[string]any) error {
 	return conn.Write(wctx, websocket.MessageText, b)
 }
 
+// Activate makes Soloist the active Spotify Connect device and waits until it
+// reports so. Soloist ignores play while another device is active.
+func (s *Soloist) Activate(ctx context.Context) error {
+	if s.Snapshot().Active {
+		return nil
+	}
+	if err := s.send(ctx, map[string]any{"command": "activate"}); err != nil {
+		return err
+	}
+	for range 50 {
+		if !sleepCtx(ctx, 200*time.Millisecond) {
+			return ctx.Err()
+		}
+		if s.Snapshot().Active {
+			return nil
+		}
+	}
+	return errors.New("soloist did not become the active device within 10 s")
+}
+
 func (s *Soloist) Play(ctx context.Context, uri string) error {
 	return s.send(ctx, map[string]any{"command": "play", "uri": uri})
+}
+
+func (s *Soloist) SkipNext(ctx context.Context) error {
+	return s.send(ctx, map[string]any{"command": "skip_next"})
 }
 
 func (s *Soloist) Pause(ctx context.Context) error {
