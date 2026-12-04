@@ -35,7 +35,7 @@ export interface Status {
 	poll_seconds?: number;
 	last_error?: string;
 	/** Ghost's place in its queue: the source and how far into its turn. */
-	turn?: { uri: string; queued: boolean; song: number; songs?: number };
+	turn?: { uri: string; queued: boolean; pool: boolean; song: number; songs?: number };
 	updated_at: string;
 }
 
@@ -55,6 +55,9 @@ export interface Settings {
 	/** Plays first, in order; each entry leaves once played, like Spotify's queue. */
 	queue: Source[];
 	shuffle: boolean;
+	/** "pool" mixes every song of the pool's sources; classic is context + queue. */
+	mode: '' | 'classic' | 'pool';
+	pool: Source[];
 }
 
 /** One hit from Spotify search. Songs carry the album ghost plays for them. */

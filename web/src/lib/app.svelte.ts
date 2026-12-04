@@ -86,20 +86,33 @@ class App {
 	/** Spotify's "Next in queue": plays before the context, each entry once. */
 	queue = $derived((this.settings?.queue ?? []).map(this.#fill));
 
-	/** What ghost plays now: a queue entry while one is playing, else the context. */
-	chosen = $derived(
-		(this.status?.turn?.queued && this.queue.find((s) => s.uri === this.status?.turn?.uri)) || this.context
-	);
+	/** Pool mode: every song of these sources, drawn at random one song at a time. */
+	pooled = $derived(this.settings?.mode === 'pool');
+	pool = $derived((this.settings?.pool ?? []).map(this.#fill));
+
+	/** What ghost plays from now (or will start with). */
+	chosen = $derived.by(() => {
+		const t = this.status?.turn;
+		if (t?.pool) return this.pool.find((s) => s.uri === t.uri) ?? this.#fill({ uri: t.uri, name: '' });
+		if (t?.queued) return this.queue.find((s) => s.uri === t.uri) ?? this.context;
+		return this.context;
+	});
 
 	/** What is playing on ghost's device right now, if anything. */
 	playingUri = $derived(this.status?.mode === 'afk' ? (this.status.turn?.uri ?? null) : null);
 
+	/** In the queue (classic) or the pool. */
 	queued(uri: string) {
-		return this.queue.some((s) => s.uri === uri);
+		return (this.pooled ? this.pool : this.queue).some((s) => s.uri === uri);
 	}
 
+	/** What ghost plays from: the context, or anything in the pool. */
 	isContext(uri: string) {
-		return this.context.uri === uri;
+		return this.pooled ? this.queued(uri) : this.context.uri === uri;
+	}
+
+	setMode(mode: 'classic' | 'pool') {
+		this.save({ mode }, mode === 'pool' ? 'Pool mode: ghost mixes every song in the pool' : 'Classic mode');
 	}
 
 	#guard(e: unknown, set: (msg: string) => void) {
@@ -194,30 +207,36 @@ class App {
 		this.#queue.then(() => this.refreshStatus());
 	}
 
-	/** Plays from a new context. The queue stays, as in Spotify. */
+	/** Classic: plays from a new context and keeps the queue, as in Spotify. Pool: adds to the pool. */
 	play(src: Source, done = `Ghost will play ${src.name}`) {
+		if (this.pooled) return this.enqueue(src);
 		if (this.isContext(src.uri)) return;
 		this.save({ context: src }, done);
 	}
 
 	enqueue(src: Source) {
-		if (this.queued(src.uri)) {
-			toast.info(`${src.name} is already in ghost's queue`);
+		const list = this.pooled ? this.pool : this.queue;
+		const where = this.pooled ? 'the pool' : "ghost's queue";
+		if (list.some((s) => s.uri === src.uri)) {
+			toast.info(`${src.name} is already in ${where}`);
 			return;
 		}
-		if (this.queue.length >= 50) {
-			toast.error('The queue is full', { description: 'It holds up to 50 entries.' });
+		if (list.length >= 50) {
+			toast.error(`${this.pooled ? 'The pool' : 'The queue'} is full`, { description: 'It holds up to 50 entries.' });
 			return;
 		}
-		this.save({ queue: [...this.queue, src] }, `Added ${src.name} to ghost's queue`);
+		const next = [...list, src];
+		this.save(this.pooled ? { pool: next } : { queue: next }, `Added ${src.name} to ${where}`);
 	}
 
 	dequeue(uri: string) {
-		this.save({ queue: this.queue.filter((s) => s.uri !== uri) });
+		if (this.pooled) this.save({ pool: this.pool.filter((s) => s.uri !== uri) });
+		else this.save({ queue: this.queue.filter((s) => s.uri !== uri) });
 	}
 
 	clearQueue() {
-		this.save({ queue: [] }, 'Cleared the queue');
+		if (this.pooled) this.save({ pool: [] }, 'Cleared the pool');
+		else this.save({ queue: [] }, 'Cleared the queue');
 	}
 
 	/** Moves a queue entry up (-1) or down (+1). */

@@ -32,7 +32,7 @@
 		const ours = status.soloist;
 		switch (status.mode) {
 			case 'afk':
-				return { title: 'Ghost is listening', line: `Playing ${app.chosen.name} while you're away.` };
+				return { title: 'Ghost is listening', line: "Playing while you're away. See Now playing below." };
 			case 'user':
 				return {
 					title: "You're listening",
@@ -46,7 +46,7 @@
 			case 'off':
 				return {
 					title: 'Ghost is off',
-					line: `Turn it on to play ${app.chosen.name} when your devices go quiet.`
+					line: 'Turn it on and ghost plays when your devices go quiet.'
 				};
 			case 'player_down':
 				return ours.connected
@@ -99,12 +99,7 @@
 				<div class="flex min-w-0 flex-col">
 					<label for="ghost-enabled" class="font-bold">Ghost {settings.enabled ? 'on' : 'off'}</label>
 					<span class="truncate text-sm text-muted-foreground">
-						{settings.enabled ? 'Plays' : 'Would play'}
-						<button
-							type="button"
-							class="font-medium text-foreground underline-offset-4 hover:underline"
-							onclick={() => (app.pickerOpen = true)}>{app.context.name}</button
-						>{app.queue.length ? ` · ${app.queue.length} queued` : ''}
+						Plays after {settings.grace_minutes} min of quiet
 					</span>
 				</div>
 				<Switch
