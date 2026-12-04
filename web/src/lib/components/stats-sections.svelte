@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Chart from '#lib/components/ui/chart/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
+	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import ClockIcon from '@lucide/svelte/icons/clock-3';
@@ -21,6 +22,12 @@
 	const period = $derived(
 		app.range === 7 ? 'Last 7 days' : app.range === 30 ? 'Last 30 days' : 'This year'
 	);
+
+	const RANGES = [
+		{ days: 7, label: '7 days' },
+		{ days: 30, label: '30 days' },
+		{ days: 365, label: 'This year' }
+	];
 
 	let more = $state({ tracks: false, artists: false, recent: false });
 
@@ -67,6 +74,21 @@
 			</Button>
 		{/if}
 	</div>
+{/snippet}
+
+{#snippet ranges()}
+	<ToggleGroup.Root
+		type="single"
+		variant="chip"
+		size="chip"
+		spacing={2}
+		aria-label="Stats period"
+		bind:value={() => String(app.range), (v) => v && (app.range = Number(v))}
+	>
+		{#each RANGES as r (r.days)}
+			<ToggleGroup.Item value={String(r.days)}>{r.label}</ToggleGroup.Item>
+		{/each}
+	</ToggleGroup.Root>
 {/snippet}
 
 {#snippet trackRows(items: CountItem[])}
@@ -117,6 +139,7 @@
 {:else if !stats}
 	<Skeleton class="h-64 w-full rounded-lg" />
 {:else if stats.streams === 0}
+	{@render ranges()}
 	<Empty.Root class="rounded-lg bg-white/5">
 		<Empty.Header>
 			<Empty.Media variant="icon"><ChartNoAxesColumnIcon /></Empty.Media>
@@ -128,9 +151,9 @@
 	</Empty.Root>
 {:else}
 	<section class="flex flex-col gap-4" aria-labelledby="listening-title">
-		<div class="flex flex-col gap-1">
-			<span class="text-sm text-muted-foreground">{period}</span>
+		<div class="flex flex-wrap items-end justify-between gap-3">
 			{@render heading('listening-title', 'Your listening')}
+			{@render ranges()}
 		</div>
 		<dl class="grid grid-cols-2 gap-2 lg:grid-cols-4">
 			{#each [{ k: 'Streams counted', v: formatNumber(stats.streams), green: false }, { k: 'By ghost', v: listened(stats.afk_ms), green: true }, { k: 'By you', v: listened(stats.user_ms), green: false }, { k: 'Day streak', v: pluralize(stats.current_streak_days, 'day'), green: false }] as tile (tile.k)}

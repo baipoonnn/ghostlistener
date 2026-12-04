@@ -1,5 +1,4 @@
 <script lang="ts">
-	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import Cover from './cover.svelte';
@@ -8,12 +7,6 @@
 	import Volume2Icon from '@lucide/svelte/icons/volume-2';
 	import WifiOffIcon from '@lucide/svelte/icons/wifi-off';
 	import { app } from '#lib/app.svelte.js';
-
-	const RANGES = [
-		{ days: 7, label: '7 days' },
-		{ days: 30, label: '30 days' },
-		{ days: 365, label: 'This year' }
-	];
 
 	// Chosen playlist first, then the library in Spotify's order.
 	const quick = $derived.by(() => {
@@ -49,21 +42,7 @@
 		</p>
 	{/if}
 
-	<div class="flex flex-col gap-4">
-		<ToggleGroup.Root
-			type="single"
-			variant="chip"
-			size="chip"
-			spacing={2}
-			aria-label="Stats period"
-			bind:value={() => String(app.range), (v) => v && (app.range = Number(v))}
-		>
-			{#each RANGES as r (r.days)}
-				<ToggleGroup.Item value={String(r.days)}>{r.label}</ToggleGroup.Item>
-			{/each}
-		</ToggleGroup.Root>
-		<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{greeting}</h1>
-	</div>
+	<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{greeting}</h1>
 
 	<!-- Below xl the right panel is hidden, so its controls live here. -->
 	<div class="rounded-lg bg-black/30 p-4 xl:hidden">
