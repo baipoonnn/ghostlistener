@@ -17,13 +17,38 @@ type Token struct {
 	Expiry  time.Time `json:"expiry"`
 }
 
+// Source is one entry in ghost's queue: a playlist, album, artist or song.
+// URI "" means Liked Songs.
+type Source struct {
+	URI    string `json:"uri"`
+	Name   string `json:"name"`
+	Image  string `json:"image,omitempty"`
+	Tracks int    `json:"tracks,omitempty"` // size when known; caps how long its turn lasts
+}
+
 type Settings struct {
-	Enabled      bool   `json:"enabled"`
-	ContextURI   string `json:"context_uri"` // playlist, album or artist; empty means Liked Songs
-	GraceMinutes int    `json:"grace_minutes"`
-	// Shown on the dashboard, since albums and artists are not in the playlist list.
+	Enabled      bool     `json:"enabled"`
+	GraceMinutes int      `json:"grace_minutes"`
+	Sources      []Source `json:"sources"`    // played in turns; empty means Liked Songs
+	Shuffle      bool     `json:"shuffle"`    // shuffle songs and pick the next source at random
+	TurnSongs    int      `json:"turn_songs"` // songs per turn while shuffling; 0 plays each source through
+
+	// The single playlist chosen before the queue existed; moved into Sources on load.
+	ContextURI   string `json:"context_uri,omitempty"`
 	ContextName  string `json:"context_name,omitempty"`
 	ContextImage string `json:"context_image,omitempty"`
+}
+
+// migrate turns a pre-queue choice into a one-entry queue.
+func (s *Settings) migrate() {
+	if s.Sources == nil {
+		s.Shuffle, s.TurnSongs = true, defaultTurnSongs // the old behaviour
+		s.Sources = []Source{}
+		if s.ContextURI != "" {
+			s.Sources = append(s.Sources, Source{URI: s.ContextURI, Name: s.ContextName, Image: s.ContextImage})
+		}
+	}
+	s.ContextURI, s.ContextName, s.ContextImage = "", "", ""
 }
 
 // State is everything that must survive a restart, except the play log.
@@ -71,6 +96,7 @@ func openStore(dir string) (*Store, error) {
 			return nil, err
 		}
 	}
+	s.st.Settings.migrate()
 	if len(s.st.SessionKey) == 0 {
 		s.st.SessionKey = make([]byte, 32)
 		rand.Read(s.st.SessionKey)

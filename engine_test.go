@@ -20,7 +20,7 @@ func TestDecide(t *testing.T) {
 	step := func(name string, o Observation, want Mode, start bool) {
 		t.Helper()
 		o.OurDevice = "ghost"
-		if o.Settings == (Settings{}) {
+		if !o.Settings.Enabled && o.Settings.GraceMinutes == 0 {
 			o.Settings = on
 		}
 		if o.Ours == (SoloistState{}) {

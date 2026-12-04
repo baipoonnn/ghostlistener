@@ -225,10 +225,11 @@ func (s *Soloist) Pause(ctx context.Context) error {
 	return s.send(ctx, map[string]any{"command": "pause"})
 }
 
-// ShuffleRepeat turns on shuffle and context repeat, so a playlist never runs out.
-func (s *Soloist) ShuffleRepeat(ctx context.Context) error {
-	if err := s.send(ctx, map[string]any{"command": "set_shuffle", "enabled": true}); err != nil {
-		return err
-	}
+func (s *Soloist) SetShuffle(ctx context.Context, on bool) error {
+	return s.send(ctx, map[string]any{"command": "set_shuffle", "enabled": on})
+}
+
+// Repeat turns on context repeat, so a source never runs out mid-turn.
+func (s *Soloist) Repeat(ctx context.Context) error {
 	return s.send(ctx, map[string]any{"command": "set_repeat_context", "enabled": true})
 }

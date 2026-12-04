@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -89,10 +91,17 @@ type Status struct {
 	AccountID        string       `json:"account_id,omitempty"`
 	PollSeconds      int          `json:"poll_seconds"`
 	LastError        string       `json:"last_error,omitempty"`
+	Turn             *TurnStatus  `json:"turn,omitempty"` // ghost's place in its queue
 	UpdatedAt        time.Time    `json:"updated_at"`
 }
 
 const ModeNotLinked Mode = "not_linked"
+
+type TurnStatus struct {
+	URI   string `json:"uri"`
+	Song  int    `json:"song"`
+	Songs int    `json:"songs"`
+}
 
 type controller struct {
 	cfg   Config
@@ -104,6 +113,10 @@ type controller struct {
 	status Status
 	mem    Memory
 	tr     tracker
+
+	turn       turn
+	started    bool // turn is set
+	shuffleSet bool // shuffle as last sent to Soloist
 }
 
 func (c *controller) Status() Status {
@@ -185,30 +198,84 @@ func (c *controller) tick(ctx context.Context) {
 		}
 	}
 	if d.Start {
-		if err := c.start(ctx, st); err != nil {
+		if err := c.start(ctx, st, false); err != nil {
 			s.LastError = "start: " + err.Error()
 			slog.Warn("taking over playback failed", "err", err)
 		}
 	}
+	if d.Mode == ModeAFK && c.started {
+		c.advance(ctx, st, &s, now)
+	}
+	if c.started {
+		src := c.current(st.Settings)
+		s.Turn = &TurnStatus{URI: c.turn.URI, Song: max(c.turn.Songs, 0), Songs: budget(src, st.Settings)}
+	}
 }
 
-// start plays the chosen playlist (or Liked Songs) on Soloist, shuffled and repeating.
-func (c *controller) start(ctx context.Context, st State) error {
-	uri := st.Settings.ContextURI
-	if uri == "" {
-		uri = "spotify:user:" + st.UserID + ":collection"
+// current is the source of the running turn, or a zero Source if it left the queue.
+func (c *controller) current(s Settings) Source {
+	for _, src := range queue(s) {
+		if src.URI == c.turn.URI {
+			return src
+		}
 	}
-	slog.Info("taking over playback", "context", uri)
+	return Source{URI: c.turn.URI}
+}
+
+// advance counts songs while ghost plays and moves to the next source when
+// the turn is used up or its source was removed from the queue.
+func (c *controller) advance(ctx context.Context, st State, s *Status, now time.Time) {
+	if st.Settings.Shuffle != c.shuffleSet {
+		if err := c.sol.SetShuffle(ctx, st.Settings.Shuffle); err == nil {
+			c.shuffleSet = st.Settings.Shuffle
+		}
+	}
+	c.turn.count(s.Ours.TrackURI, s.Ours.Position(now))
+	src := c.current(st.Settings)
+	removed := !slices.ContainsFunc(queue(st.Settings), func(q Source) bool { return q.URI == c.turn.URI })
+	if removed || c.turn.Songs > budget(src, st.Settings) {
+		if err := c.start(ctx, st, true); err != nil {
+			s.LastError = "next in queue: " + err.Error()
+			slog.Warn("moving to the next source failed", "err", err)
+		}
+	}
+}
+
+// start plays a source from the queue on Soloist. A takeover resumes the
+// running turn's source; with advance, or when that source left the queue,
+// it moves on to the next one.
+func (c *controller) start(ctx context.Context, st State, advance bool) error {
+	srcs := queue(st.Settings)
+	i := slices.IndexFunc(srcs, func(s Source) bool { return s.URI == c.turn.URI })
+	if advance || !c.started || i < 0 {
+		i = next(srcs, c.turn.URI, st.Settings.Shuffle)
+	}
+	src := srcs[i]
+	uri := contextURI(src, st.UserID)
+	slog.Info("taking over playback", "context", uri, "name", src.Name)
 	if err := c.sol.Activate(ctx); err != nil {
 		return err
 	}
 	if err := c.sol.Play(ctx, uri); err != nil {
 		return err
 	}
-	if err := c.sol.ShuffleRepeat(ctx); err != nil {
+	shuffle := st.Settings.Shuffle
+	if err := c.sol.SetShuffle(ctx, shuffle); err != nil {
 		return err
+	}
+	if err := c.sol.Repeat(ctx); err != nil {
+		return err
+	}
+	if src.URI != c.turn.URI || !c.started {
+		// The track still on Soloist belongs to the previous turn: don't count it.
+		c.turn = turn{URI: src.URI, lastTrack: c.sol.Snapshot().TrackURI}
+	}
+	c.started, c.shuffleSet = true, shuffle
+	if !shuffle || strings.HasPrefix(src.URI, "spotify:track:") {
+		return nil
 	}
 	// Play starts at the context's first track even with shuffle on, which
 	// would give that one track a stream on every takeover. Skip to a random one.
+	c.turn.Songs--
 	return c.sol.SkipNext(ctx)
 }
