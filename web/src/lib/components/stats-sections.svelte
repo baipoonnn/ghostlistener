@@ -9,6 +9,7 @@
 	import SpeakerIcon from '@lucide/svelte/icons/speaker';
 	import ChartNoAxesColumnIcon from '@lucide/svelte/icons/chart-no-axes-column';
 	import { BarChart } from 'layerchart';
+	import Cover from './cover.svelte';
 	import { app } from '#lib/app.svelte.js';
 	import { formatNumber, formatShortDay, listened, pluralize, timeAgo } from '#lib/format.js';
 	import type { CountItem } from '#lib/api.js';
@@ -111,9 +112,12 @@
 				class="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-4 rounded-md px-4 py-2 hover:bg-white/10 sm:grid-cols-[1.5rem_minmax(0,1fr)_5rem_5rem]"
 			>
 				<span role="cell" class="text-right text-muted-foreground tabular-nums">{i + 1}</span>
-				<span role="cell" class="flex min-w-0 flex-col">
-					<span class="truncate">{t.name}</span>
-					<span class="truncate text-sm text-muted-foreground">{t.detail}</span>
+				<span role="cell" class="flex min-w-0 items-center gap-3">
+					<Cover src={t.image} name={t.name} class="size-10" />
+					<span class="flex min-w-0 flex-col">
+						<span class="truncate">{t.name}</span>
+						<span class="truncate text-sm text-muted-foreground">{t.detail}</span>
+					</span>
 				</span>
 				<span role="cell" class="flex items-center justify-end gap-1.5 text-sm text-muted-foreground tabular-nums">
 					{#if t.afk_plays}
@@ -215,17 +219,34 @@
 		{@render heading('artists-title', 'Top artists', 'artists', stats.top_artists.length > 6)}
 		<ul class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
 			{#each more.artists ? stats.top_artists : stats.top_artists.slice(0, 6) as a (a.name)}
-				<li class="flex flex-col gap-3 rounded-md p-3 hover:bg-white/10">
-					<span
-						class="grid aspect-square w-full place-items-center rounded-full text-3xl font-bold text-white shadow-lg shadow-black/40"
-						style:background-color={hue(a.name)}
-						aria-hidden="true"
-					>
-						{initials(a.name)}
-					</span>
+				<li class="relative flex flex-col gap-3 rounded-md p-3 hover:bg-white/10">
+					{#if a.image}
+						<img
+							src={a.image}
+							alt=""
+							loading="lazy"
+							class="aspect-square w-full rounded-full object-cover shadow-lg shadow-black/40"
+						/>
+					{:else}
+						<span
+							class="grid aspect-square w-full place-items-center rounded-full text-3xl font-bold text-white shadow-lg shadow-black/40"
+							style:background-color={hue(a.name)}
+							aria-hidden="true"
+						>
+							{initials(a.name)}
+						</span>
+					{/if}
 					<span class="flex min-w-0 flex-col">
-						<span class="truncate font-medium">{a.name}</span>
-						<span class="text-sm text-muted-foreground">{pluralize(a.plays, 'play')}</span>
+						{#if a.uri}
+							<button
+								type="button"
+								class="truncate text-left font-medium after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-foreground"
+								onclick={() => app.open('artist', a.uri!)}>{a.name}</button
+							>
+						{:else}
+							<span class="truncate font-medium">{a.name}</span>
+						{/if}
+						<span class="text-sm text-muted-foreground">Artist · {pluralize(a.plays, 'play')}</span>
 					</span>
 				</li>
 			{/each}

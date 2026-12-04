@@ -1,6 +1,8 @@
 package main
 
 import (
+	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -9,6 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 	"unicode/utf8"
 )
 
@@ -73,6 +77,46 @@ type apiHandlers struct {
 	store *Store
 	api   *API
 	ctl   *controller
+
+	// Unbounded, but it only holds top tracks and artists ever shown.
+	art sync.Map // "track:<uri>" or "artist:<name>" -> artRef
+}
+
+type artRef struct{ URI, Image string }
+
+// lookup finds a top track's cover, or an artist's photo and URI by name (the
+// play log only has names). Results, misses included, are kept for later.
+func (h *apiHandlers) lookup(ctx context.Context, c *CountItem, artist bool) {
+	key := "track:" + c.URI
+	if artist {
+		key = "artist:" + c.Name
+	}
+	if v, ok := h.art.Load(key); ok {
+		ref := v.(artRef)
+		c.URI, c.Image = cmp.Or(c.URI, ref.URI), ref.Image
+		return
+	}
+	var ref artRef
+	if artist {
+		r, err := h.api.Search(ctx, `artist:"`+c.Name+`"`, "artist")
+		if err != nil {
+			return // try again next time
+		}
+		for _, a := range r.Artists.Items {
+			if a != nil && strings.EqualFold(a.Name, c.Name) {
+				ref = artRef{a.URI, midImage(a.Images)}
+				break
+			}
+		}
+	} else if id, ok := strings.CutPrefix(c.URI, "spotify:track:"); ok {
+		t, err := h.api.Track(ctx, id)
+		if err != nil {
+			return
+		}
+		ref = artRef{c.URI, midImage(t.Album.Images)}
+	}
+	h.art.Store(key, ref)
+	c.URI, c.Image = cmp.Or(c.URI, ref.URI), ref.Image
 }
 
 func (h *apiHandlers) status(w http.ResponseWriter, r *http.Request) {
@@ -155,6 +199,16 @@ func (h *apiHandlers) stats(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read the play log")
 		return
 	}
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	var wg sync.WaitGroup
+	for i := range st.TopTracks {
+		wg.Go(func() { h.lookup(ctx, &st.TopTracks[i], false) })
+	}
+	for i := range st.TopArtists {
+		wg.Go(func() { h.lookup(ctx, &st.TopArtists[i], true) })
+	}
+	wg.Wait()
 	writeJSON(w, http.StatusOK, st)
 }
 

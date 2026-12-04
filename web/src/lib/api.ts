@@ -106,6 +106,8 @@ export interface DayStat {
 }
 
 export interface CountItem {
+	uri?: string;
+	image?: string;
 	name: string;
 	detail?: string;
 	plays: number;

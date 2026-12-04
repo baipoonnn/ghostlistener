@@ -21,6 +21,8 @@ type DayStat struct {
 }
 
 type CountItem struct {
+	URI      string `json:"uri,omitempty"`   // tracks from the log; artists once looked up
+	Image    string `json:"image,omitempty"` // filled in by the stats handler
 	Name     string `json:"name"`
 	Detail   string `json:"detail,omitempty"` // artists, for tracks
 	Plays    int    `json:"plays"`
@@ -103,6 +105,9 @@ func (s *Store) statsAt(now time.Time, days int) (Stats, error) {
 		c := m[key]
 		if c == nil {
 			c = &CountItem{Name: name, Detail: detail}
+			if strings.HasPrefix(key, "spotify:") {
+				c.URI = key
+			}
 			m[key] = c
 		}
 		c.Plays++

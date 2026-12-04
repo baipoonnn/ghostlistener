@@ -302,6 +302,12 @@ func (a *API) Search(ctx context.Context, q, types string) (*SearchResponse, err
 	return &r, err
 }
 
+func (a *API) Track(ctx context.Context, id string) (Track, error) {
+	var t Track
+	_, err := a.do(ctx, http.MethodGet, "tracks/"+id, &t)
+	return t, err
+}
+
 func (a *API) Artist(ctx context.Context, id string) (Artist, error) {
 	var ar Artist
 	_, err := a.do(ctx, http.MethodGet, "artists/"+id, &ar)
