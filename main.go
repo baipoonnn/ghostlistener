@@ -28,14 +28,16 @@ func main() {
 	api := newAPI(cfg, store)
 	sol := newSoloist(cfg.SoloistWS)
 	auth := &Auth{cfg: cfg, store: store, api: api}
-	ctl := &controller{cfg: cfg, store: store, api: api, sol: sol}
+	music := newMusic(store)
+	ctl := &controller{cfg: cfg, store: store, api: api, sol: sol, music: music}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go sol.Run(ctx)
+	go music.Start(ctx)
 	go ctl.run(ctx)
 
-	handler := routes(auth, &apiHandlers{store: store, api: api, ctl: ctl})
+	handler := routes(auth, &apiHandlers{store: store, api: api, ctl: ctl, music: music})
 	srv := &http.Server{Addr: cfg.Listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
@@ -63,6 +65,10 @@ func routes(auth *Auth, h *apiHandlers) http.Handler {
 	mux.HandleFunc("GET /api/search", auth.require(h.search))
 	mux.HandleFunc("GET /api/artists/{id}", auth.require(h.artist))
 	mux.HandleFunc("GET /api/albums/{id}", auth.require(h.album))
+	mux.HandleFunc("GET /api/playlists/{id}", auth.require(h.playlist))
+	mux.HandleFunc("GET /api/music", auth.require(h.musicStatus))
+	mux.HandleFunc("POST /api/music/pair", auth.require(h.musicPair))
+	mux.HandleFunc("DELETE /api/music", auth.require(h.musicUnlink))
 	mux.HandleFunc("GET /api/stats", auth.require(h.stats))
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no such API endpoint")
@@ -95,6 +101,7 @@ type Status struct {
 	Turn             *TurnStatus  `json:"turn,omitempty"` // ghost's place in its queue
 	SettingsRev      int64        `json:"settings_rev"`   // changes when settings (or tokens) are saved
 	PlaysRev         int64        `json:"plays_rev"`      // changes when a play is logged
+	Music            MusicStatus  `json:"music"`          // the music connection
 	UpdatedAt        time.Time    `json:"updated_at"`
 }
 
@@ -122,6 +129,7 @@ type controller struct {
 	turn     turn
 	started  bool // turn is set
 	fixedMix bool // shuffle was corrected last tick
+	music    *Music
 }
 
 func (c *controller) Status() Status {

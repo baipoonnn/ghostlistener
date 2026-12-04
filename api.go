@@ -83,6 +83,7 @@ type apiHandlers struct {
 	store *Store
 	api   *API
 	ctl   *controller
+	music *Music
 
 	// Unbounded, but it only holds top tracks and artists ever shown.
 	art sync.Map // "track:<uri>" or "artist:<name>" -> artRef
@@ -128,6 +129,7 @@ func (h *apiHandlers) lookup(ctx context.Context, c *CountItem, artist bool) {
 func (h *apiHandlers) status(w http.ResponseWriter, r *http.Request) {
 	s := h.ctl.Status()
 	s.SettingsRev, s.PlaysRev = h.store.Revs()
+	s.Music = h.music.Status()
 	writeJSON(w, http.StatusOK, s)
 }
 
@@ -173,12 +175,20 @@ type PlaylistOption struct {
 }
 
 func (h *apiHandlers) playlists(w http.ResponseWriter, r *http.Request) {
+	cache := filepath.Join(h.store.dir, "playlists.json")
+	if h.music.Status().Linked {
+		if out, err := h.musicLibrary(r.Context(), cache); err == nil {
+			writeJSON(w, http.StatusOK, out)
+			return
+		} else {
+			slog.Warn("music library failed, trying the Web API", "err", err)
+		}
+	}
 	lists, err := h.api.Playlists(r.Context())
 	if errors.Is(err, errNotLinked) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
-	cache := filepath.Join(h.store.dir, "playlists.json")
 	if err != nil {
 		// Serve the last list that worked: Spotify can refuse this for hours.
 		if b, rerr := os.ReadFile(cache); rerr == nil {
@@ -397,4 +407,79 @@ func (h *apiHandlers) album(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, page)
+}
+
+// musicLibrary lists the library through the music connection. Its playlists
+// often have no picture of their own (a mosaic of their covers), and give the
+// owner's ID, not their name, so both come from the Web API's last list.
+func (h *apiHandlers) musicLibrary(ctx context.Context, cache string) ([]PlaylistOption, error) {
+	lists, err := h.music.Library(ctx)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]PlaylistOption{}
+	if b, err := os.ReadFile(cache); err == nil {
+		var old []PlaylistOption
+		if json.Unmarshal(b, &old) == nil {
+			for _, o := range old {
+				known[o.URI] = o
+			}
+		}
+	}
+	out := []PlaylistOption{{URI: "", Name: "Liked Songs"}}
+	for _, p := range lists {
+		if k, ok := known[p.URI]; ok {
+			p.Image = cmp.Or(p.Image, k.Image)
+			p.Owner = cmp.Or(k.Owner, p.Owner)
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+type PlaylistPage struct {
+	Playlist SearchItem   `json:"playlist"`
+	Tracks   []SearchItem `json:"tracks"`
+}
+
+func (h *apiHandlers) playlist(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !spotifyID.MatchString(id) {
+		writeError(w, http.StatusBadRequest, "not a Spotify playlist ID")
+		return
+	}
+	head, uris, err := h.music.Playlist(r.Context(), id)
+	if errors.Is(err, errMusicNotLinked) {
+		writeError(w, http.StatusConflict, "Link the music connection to open playlists")
+		return
+	}
+	if upstream(w, err, "Spotify did not return that playlist, try again") {
+		return
+	}
+	songs, err := h.music.Songs(r.Context(), uris)
+	if upstream(w, err, "Spotify did not return that playlist's songs, try again") {
+		return
+	}
+	page := PlaylistPage{Playlist: SearchItem{URI: head.URI, Name: head.Name, Image: head.Image, Detail: head.Owner, Tracks: len(songs)}, Tracks: songs}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (h *apiHandlers) musicStatus(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, h.music.Status())
+}
+
+func (h *apiHandlers) musicPair(w http.ResponseWriter, r *http.Request) {
+	if _, err := h.music.Pair(h.store.Get().UserID); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, h.music.Status())
+}
+
+func (h *apiHandlers) musicUnlink(w http.ResponseWriter, r *http.Request) {
+	if err := h.music.Unlink(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, h.music.Status())
 }
