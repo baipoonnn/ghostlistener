@@ -117,9 +117,9 @@ type controller struct {
 	mem    Memory
 	tr     tracker
 
-	turn       turn
-	started    bool // turn is set
-	shuffleSet bool // shuffle as last sent to Soloist
+	turn     turn
+	started  bool // turn is set
+	fixedMix bool // shuffle was corrected last tick
 }
 
 func (c *controller) Status() Status {
@@ -226,9 +226,25 @@ func (c *controller) tick(ctx context.Context) {
 // at once.
 func (c *controller) advance(ctx context.Context, st State, s *Status, now time.Time) {
 	set := st.Settings
-	if set.Shuffle != c.shuffleSet {
-		if err := c.sol.SetShuffle(ctx, set.Shuffle); err == nil {
-			c.shuffleSet = set.Shuffle
+	// Only the dashboard decides how ghost plays: undo shuffle, Smart Shuffle
+	// or repeat changes made from a phone. Plain shuffle also ends Smart Shuffle.
+	if o := s.Ours; o.Repeat != "" {
+		wrongMix := o.Shuffle != set.Shuffle || o.Smart
+		if wrongMix && c.fixedMix {
+			// Soloist can ignore shuffle-on once shuffle was turned off mid-
+			// playlist (seen live); playing the source again applies it.
+			c.fixedMix = false
+			if err := c.start(ctx, st.UserID, set.Shuffle, c.turn.Src, c.turn.Queued); err != nil {
+				s.LastError = "shuffle: " + err.Error()
+			}
+			return
+		}
+		if wrongMix {
+			c.sol.SetShuffle(ctx, set.Shuffle)
+		}
+		c.fixedMix = wrongMix
+		if o.Repeat != "context" {
+			c.sol.Repeat(ctx)
 		}
 	}
 	newSong := c.turn.count(s.Ours.TrackURI, s.Ours.Position(now))
@@ -284,7 +300,7 @@ func (c *controller) start(ctx context.Context, userID string, shuffle bool, src
 		// even when it is the same track it was playing before.
 		c.turn = turn{Src: src, Queued: queued}
 	}
-	c.started, c.shuffleSet = true, shuffle
+	c.started = true
 	if !shuffle || strings.HasPrefix(src.URI, "spotify:track:") {
 		return nil
 	}

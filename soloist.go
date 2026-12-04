@@ -25,6 +25,9 @@ type SoloistState struct {
 	PositionMS int       `json:"position_ms"`
 	PositionAt time.Time `json:"position_at"`
 	Speed      float64   `json:"speed"`
+	Shuffle    bool      `json:"shuffle"`
+	Repeat     string    `json:"repeat"`        // off, context, track; "" until known
+	Smart      bool      `json:"smart_shuffle"` // Smart Shuffle, set from a phone
 }
 
 // Position estimates the current playback position from the last report.
@@ -127,6 +130,13 @@ type wsEvent struct {
 		TimestampMS int64   `json:"timestamp_ms"`
 		Speed       float64 `json:"speed"`
 	} `json:"position"`
+	Options *struct {
+		Shuffle bool   `json:"shuffle"`
+		Repeat  string `json:"repeat"`
+		Modes   struct {
+			ContextEnhancement string `json:"context_enhancement"`
+		} `json:"modes"`
+	} `json:"options"`
 	Message string `json:"message"`
 }
 
@@ -160,6 +170,10 @@ func (s *Soloist) handle(ctx context.Context, data []byte) {
 		}
 		if p := ev.Position; p != nil {
 			st.PositionMS, st.PositionAt, st.Speed = p.PositionMS, time.UnixMilli(p.TimestampMS), p.Speed
+		}
+		if o := ev.Options; o != nil {
+			st.Shuffle, st.Repeat = o.Shuffle, o.Repeat
+			st.Smart = o.Modes.ContextEnhancement != "" && o.Modes.ContextEnhancement != "NONE"
 		}
 	}
 	s.mu.Unlock()
