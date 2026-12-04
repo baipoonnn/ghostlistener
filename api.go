@@ -71,9 +71,11 @@ func (h *apiHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 
 // PlaylistOption is one choice in the dashboard's playlist picker.
 type PlaylistOption struct {
-	URI   string `json:"uri"` // "" means Liked Songs
-	Name  string `json:"name"`
-	Image string `json:"image,omitempty"`
+	URI        string `json:"uri"` // "" means Liked Songs
+	Name       string `json:"name"`
+	Image      string `json:"image,omitempty"`
+	TrackCount int    `json:"track_count,omitempty"`
+	Owner      string `json:"owner,omitempty"`
 }
 
 func (h *apiHandlers) playlists(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +91,12 @@ func (h *apiHandlers) playlists(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []PlaylistOption{{URI: "", Name: "Liked Songs"}}
 	for _, p := range lists {
-		o := PlaylistOption{URI: p.URI, Name: p.Name}
+		o := PlaylistOption{
+			URI:        p.URI,
+			Name:       p.Name,
+			TrackCount: p.Items.Total,
+			Owner:      p.Owner.DisplayName,
+		}
 		if len(p.Images) > 0 {
 			o.Image = p.Images[0].URL
 		}

@@ -178,6 +178,12 @@ type Track struct {
 	Artists    []struct {
 		Name string `json:"name"`
 	} `json:"artists"`
+	Album struct {
+		Name   string `json:"name"`
+		Images []struct {
+			URL string `json:"url"`
+		} `json:"images"`
+	} `json:"album"`
 }
 
 func (t Track) ArtistNames() string {
@@ -186,6 +192,13 @@ func (t Track) ArtistNames() string {
 		names[i] = a.Name
 	}
 	return strings.Join(names, ", ")
+}
+
+func (t Track) ImageURL() string {
+	if len(t.Album.Images) == 0 {
+		return ""
+	}
+	return t.Album.Images[0].URL
 }
 
 // PlayerState is GET /me/player. Nil means no device is active at all.
@@ -215,6 +228,13 @@ type Playlist struct {
 	Images []struct {
 		URL string `json:"url"`
 	} `json:"images"`
+	Owner struct {
+		DisplayName string `json:"display_name"`
+	} `json:"owner"`
+	// Renamed from "tracks" in Spotify's February 2026 Web API changes.
+	Items struct {
+		Total int `json:"total"`
+	} `json:"items"`
 }
 
 // Playlists lists the user's own and followed playlists, all pages.

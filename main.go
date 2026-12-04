@@ -71,15 +71,24 @@ func routes(auth *Auth, h *apiHandlers) http.Handler {
 
 // Status is what the dashboard shows. It never contains tokens.
 type Status struct {
-	Mode      Mode         `json:"mode"`
-	StartsIn  int          `json:"starts_in_seconds,omitempty"`
-	Device    string       `json:"remote_device,omitempty"`
-	Track     string       `json:"remote_track,omitempty"`
-	Playing   bool         `json:"remote_playing"`
-	Ours      SoloistState `json:"soloist"`
-	OurName   string       `json:"device_name"` // Soloist's name in Spotify's device list
-	LastError string       `json:"last_error,omitempty"`
-	UpdatedAt time.Time    `json:"updated_at"`
+	Mode             Mode         `json:"mode"`
+	StartsIn         int          `json:"starts_in_seconds,omitempty"`
+	Device           string       `json:"remote_device,omitempty"`
+	RemoteDeviceType string       `json:"remote_device_type,omitempty"`
+	Track            string       `json:"remote_track,omitempty"`
+	RemoteTrackName  string       `json:"remote_track_name,omitempty"`
+	RemoteArtists    string       `json:"remote_artists,omitempty"`
+	RemoteAlbum      string       `json:"remote_album,omitempty"`
+	RemoteAlbumArt   string       `json:"remote_album_art,omitempty"`
+	RemoteProgressMS int          `json:"remote_progress_ms,omitempty"`
+	RemoteDurationMS int          `json:"remote_duration_ms,omitempty"`
+	Playing          bool         `json:"remote_playing"`
+	Ours             SoloistState `json:"soloist"`
+	OurName          string       `json:"device_name"` // Soloist's name in Spotify's device list
+	AccountID        string       `json:"account_id,omitempty"`
+	PollSeconds      int          `json:"poll_seconds"`
+	LastError        string       `json:"last_error,omitempty"`
+	UpdatedAt        time.Time    `json:"updated_at"`
 }
 
 const ModeNotLinked Mode = "not_linked"
@@ -120,7 +129,13 @@ func (c *controller) tick(ctx context.Context) {
 	defer cancel()
 	now := time.Now()
 	st := c.store.Get()
-	s := Status{Ours: c.sol.Snapshot(), OurName: c.cfg.DeviceName, UpdatedAt: now}
+	s := Status{
+		Ours:        c.sol.Snapshot(),
+		OurName:     c.cfg.DeviceName,
+		AccountID:   st.UserID,
+		PollSeconds: int(c.cfg.Poll.Seconds()),
+		UpdatedAt:   now,
+	}
 	defer func() {
 		c.mu.Lock()
 		c.status = s
@@ -142,9 +157,15 @@ func (c *controller) tick(ctx context.Context) {
 			}
 		}
 		if remote != nil {
-			s.Device, s.Playing = remote.Device.Name, remote.IsPlaying
+			s.Device, s.RemoteDeviceType, s.Playing = remote.Device.Name, remote.Device.Type, remote.IsPlaying
+			s.RemoteProgressMS = remote.ProgressMS
 			if remote.Item != nil {
-				s.Track = remote.Item.Name + " · " + remote.Item.ArtistNames()
+				s.RemoteTrackName = remote.Item.Name
+				s.RemoteArtists = remote.Item.ArtistNames()
+				s.RemoteAlbum = remote.Item.Album.Name
+				s.RemoteAlbumArt = remote.Item.ImageURL()
+				s.RemoteDurationMS = remote.Item.DurationMS
+				s.Track = s.RemoteTrackName + " · " + s.RemoteArtists
 			}
 		}
 	}
