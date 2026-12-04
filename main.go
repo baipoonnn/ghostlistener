@@ -74,6 +74,7 @@ type Status struct {
 	Track     string       `json:"remote_track,omitempty"`
 	Playing   bool         `json:"remote_playing"`
 	Ours      SoloistState `json:"soloist"`
+	OurName   string       `json:"device_name"` // Soloist's name in Spotify's device list
 	LastError string       `json:"last_error,omitempty"`
 	UpdatedAt time.Time    `json:"updated_at"`
 }
@@ -116,7 +117,7 @@ func (c *controller) tick(ctx context.Context) {
 	defer cancel()
 	now := time.Now()
 	st := c.store.Get()
-	s := Status{Ours: c.sol.Snapshot(), UpdatedAt: now}
+	s := Status{Ours: c.sol.Snapshot(), OurName: c.cfg.DeviceName, UpdatedAt: now}
 	defer func() {
 		c.mu.Lock()
 		c.status = s
