@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -41,13 +40,17 @@ func main() {
 	mux.HandleFunc("GET /login", auth.login)
 	mux.HandleFunc("GET /callback", auth.callback)
 	mux.HandleFunc("GET /logout", auth.logout)
-	mux.HandleFunc("GET /api/status", auth.require(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(ctl.Status())
-	}))
+	h := &apiHandlers{store: store, api: api, ctl: ctl}
+	mux.HandleFunc("GET /api/status", auth.require(h.status))
+	mux.HandleFunc("GET /api/settings", auth.require(h.getSettings))
+	mux.HandleFunc("PUT /api/settings", auth.require(h.putSettings))
+	mux.HandleFunc("GET /api/playlists", auth.require(h.playlists))
+	mux.HandleFunc("GET /api/stats", auth.require(h.stats))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) })
 
-	srv := &http.Server{Addr: cfg.Listen, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	// Refuses cross-site non-GET requests (CSRF) using Sec-Fetch-Site / Origin.
+	handler := http.NewCrossOriginProtection().Handler(mux)
+	srv := &http.Server{Addr: cfg.Listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
