@@ -328,6 +328,8 @@ func upstream(w http.ResponseWriter, err error, msg string) bool {
 		return false
 	case errors.Is(err, errNotLinked):
 		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, context.Canceled):
+		// The browser gave up on it (a newer search, say): nothing to report.
 	default:
 		slog.Warn(msg, "err", err)
 		writeError(w, http.StatusBadGateway, msg)
