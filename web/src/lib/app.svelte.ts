@@ -112,7 +112,13 @@ class App {
 	}
 
 	setMode(mode: 'classic' | 'pool') {
-		this.save({ mode }, mode === 'pool' ? 'Pool mode: ghost mixes every song in the pool' : 'Classic mode');
+		if (mode === 'classic') return this.save({ mode }, 'Classic mode');
+		// What you picked in classic mode joins the pool, so nothing is lost.
+		const pool = [...this.pool];
+		for (const src of [this.context, ...this.queue]) {
+			if (src.uri && !pool.some((p) => p.uri === src.uri)) pool.push(src);
+		}
+		this.save({ mode, pool: pool.slice(0, 50) }, 'Pool mode: ghost mixes every song in the pool');
 	}
 
 	#guard(e: unknown, set: (msg: string) => void) {
