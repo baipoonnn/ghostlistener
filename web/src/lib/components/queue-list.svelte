@@ -115,8 +115,13 @@
 			{/if}
 		</div>
 		<p class="text-xs text-muted-foreground">
-			Tap or + a playlist, album, artist or song to add it. Every song is picked at random from the whole
-			pool, so bigger playlists come up more often. Pool mode always shuffles.
+			{#if app.opensPlaylists}
+				Tap or + a playlist, album, artist or song to add it. Ghost shuffles every song in the pool as one list
+				and plays each once before any repeats. An artist adds their top songs.
+			{:else}
+				Tap or + a playlist, album, artist or song to add it. Each song comes from a source picked at random, so
+				bigger playlists come up more often. Link the music connection to shuffle every song as one list.
+			{/if}
 		</p>
 	{:else}
 		<div class="flex justify-end">
