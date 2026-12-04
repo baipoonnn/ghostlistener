@@ -200,7 +200,9 @@ func (c *controller) tick(ctx context.Context) {
 			s.LastError = "pause: " + err.Error()
 		}
 	}
-	if d.Start {
+	// After a restart ghost may already be playing but has lost its place in
+	// the queue, so it starts again from the head.
+	if d.Start || d.Mode == ModeAFK && !c.started {
 		src, queued := head(st.Settings)
 		if err := c.start(ctx, st.UserID, st.Settings.Shuffle, src, queued); err != nil {
 			s.LastError = "start: " + err.Error()
@@ -278,8 +280,9 @@ func (c *controller) start(ctx context.Context, userID string, shuffle bool, src
 		return err
 	}
 	if !c.started || src.URI != c.turn.Src.URI || queued != c.turn.Queued {
-		// The track still on Soloist belongs to the previous turn: don't count it.
-		c.turn = turn{Src: src, Queued: queued, lastTrack: c.sol.Snapshot().TrackURI}
+		// Count from the next tick: by then Soloist has moved to the new song,
+		// even when it is the same track it was playing before.
+		c.turn = turn{Src: src, Queued: queued}
 	}
 	c.started, c.shuffleSet = true, shuffle
 	if !shuffle || strings.HasPrefix(src.URI, "spotify:track:") {
@@ -287,6 +290,6 @@ func (c *controller) start(ctx context.Context, userID string, shuffle bool, src
 	}
 	// Play starts at the context's first track even with shuffle on, which
 	// would give that one track a stream on every takeover. Skip to a random one.
-	c.turn.Songs--
+	// That first track ends before the next tick, so it is never counted.
 	return c.sol.SkipNext(ctx)
 }
