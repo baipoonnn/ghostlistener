@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"html"
 	"log/slog"
 	"net/http"
 	"os"
@@ -36,7 +35,7 @@ func main() {
 	go ctl.run(ctx)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { home(w, auth.user(r)) })
+	mux.Handle("GET /", uiHandler())
 	mux.HandleFunc("GET /login", auth.login)
 	mux.HandleFunc("GET /callback", auth.callback)
 	mux.HandleFunc("GET /logout", auth.logout)
@@ -46,6 +45,7 @@ func main() {
 	mux.HandleFunc("PUT /api/settings", auth.require(h.putSettings))
 	mux.HandleFunc("GET /api/playlists", auth.require(h.playlists))
 	mux.HandleFunc("GET /api/stats", auth.require(h.stats))
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { writeError(w, http.StatusNotFound, "no such API endpoint") })
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) })
 
 	// Refuses cross-site non-GET requests (CSRF) using Sec-Fetch-Site / Origin.
@@ -62,16 +62,6 @@ func main() {
 		slog.Error("http server stopped", "err", err)
 		os.Exit(1)
 	}
-}
-
-// home is a placeholder until the Phase 2 dashboard.
-func home(w http.ResponseWriter, user string) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	body := `<p><a href="/login">Sign in with Spotify</a></p>`
-	if user != "" {
-		body = `<p>Signed in as ` + html.EscapeString(user) + `.</p><p><a href="/api/status">Status</a> · <a href="/logout">Sign out</a></p>`
-	}
-	fmt.Fprint(w, `<!doctype html><meta name="viewport" content="width=device-width"><title>ghostlistener</title><h1>ghostlistener</h1>`+body)
 }
 
 // Status is what the dashboard shows. It never contains tokens.
