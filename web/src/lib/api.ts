@@ -34,15 +34,25 @@ export interface Status {
 	account_id?: string;
 	poll_seconds?: number;
 	last_error?: string;
+	/** Ghost's place in its queue: the source and how far into its turn. */
+	turn?: { uri: string; song: number; songs: number };
 	updated_at: string;
+}
+
+/** One entry in ghost's queue. uri "" means Liked Songs. */
+export interface Source {
+	uri: string;
+	name: string;
+	image?: string;
+	tracks?: number;
 }
 
 export interface Settings {
 	enabled: boolean;
-	context_uri: string; // playlist, album or artist; "" means Liked Songs
 	grace_minutes: number;
-	context_name?: string;
-	context_image?: string;
+	sources: Source[]; // empty means Liked Songs
+	shuffle: boolean;
+	turn_songs: number; // songs per source while shuffling; 0 plays each through
 }
 
 /** One hit from Spotify search. Songs carry the album ghost plays for them. */
@@ -55,6 +65,19 @@ export interface SearchItem {
 	album_name?: string;
 	album_image?: string;
 	duration_ms?: number;
+	tracks?: number;
+}
+
+export interface ArtistPage {
+	artist: SearchItem;
+	popular: SearchItem[];
+	albums: SearchItem[];
+	singles: SearchItem[];
+}
+
+export interface AlbumPage {
+	album: SearchItem;
+	tracks: SearchItem[];
 }
 
 export interface SearchResults {
@@ -154,5 +177,7 @@ export const api = {
 	playlists: () => call<Playlist[]>('/api/playlists'),
 	stats: (days: number) => call<Stats>(`/api/stats?days=${days}`),
 	search: (q: string, signal?: AbortSignal) =>
-		call<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`, { signal })
+		call<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`, { signal }),
+	artist: (id: string) => call<ArtistPage>(`/api/artists/${encodeURIComponent(id)}`),
+	album: (id: string) => call<AlbumPage>(`/api/albums/${encodeURIComponent(id)}`)
 };

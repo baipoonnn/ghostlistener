@@ -2,7 +2,7 @@
 	import * as Command from '#lib/components/ui/command/index.js';
 	import Cover from './cover.svelte';
 	import Volume2Icon from '@lucide/svelte/icons/volume-2';
-	import { app } from '#lib/app.svelte.js';
+	import { app, toSource } from '#lib/app.svelte.js';
 	import { pluralize } from '#lib/format.js';
 </script>
 
@@ -26,18 +26,18 @@
 						class="gap-3 py-2"
 						onSelect={() => {
 							app.pickerOpen = false;
-							app.choose(p);
+							app.play(toSource(p));
 						}}
 					>
 						<Cover src={p.image} name={p.name} class="size-10" />
 						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate {p.uri === app.chosen.uri ? 'text-primary' : ''}">{p.name}</span>
+							<span class="truncate {app.queued(p.uri) ? 'text-primary' : ''}">{p.name}</span>
 							<span class="truncate text-xs text-muted-foreground">
 								{[p.owner, p.track_count ? pluralize(p.track_count, 'song') : ''].filter(Boolean).join(' · ') ||
 									'Playlist'}
 							</span>
 						</span>
-						{#if p.uri === app.chosen.uri}<Volume2Icon class="text-primary" aria-label="Chosen" />{/if}
+						{#if app.queued(p.uri)}<Volume2Icon class="text-primary" aria-label="In ghost's queue" />{/if}
 					</Command.Item>
 				{/each}
 			</Command.Group>

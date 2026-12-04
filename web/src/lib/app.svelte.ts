@@ -4,8 +4,10 @@ import {
 	api,
 	SignedOut,
 	type Playlist,
+	type SearchItem,
 	type SearchResults,
 	type Settings,
+	type Source,
 	type Stats,
 	type Status
 } from './api.js';
@@ -13,6 +15,26 @@ import {
 const POLL_MS = 5000;
 const SEARCH_DELAY_MS = 300;
 export const LIKED_SONGS = 'Liked Songs';
+
+/** "track", "album", "artist", "playlist", or "" for Liked Songs. */
+export function kindOf(uri: string) {
+	return uri.split(':')[1] === 'user' ? '' : (uri.split(':')[1] ?? '');
+}
+
+export const KIND_LABEL: Record<string, string> = {
+	track: 'Song',
+	album: 'Album',
+	artist: 'Artist',
+	playlist: 'Playlist',
+	'': 'Playlist'
+};
+
+/** A queue entry for a playlist from the library or a search hit. */
+export function toSource(x: Playlist | SearchItem): Source {
+	const tracks = 'track_count' in x ? x.track_count : 'tracks' in x ? x.tracks : undefined;
+	const image = kindOf(x.uri) === 'track' ? ((x as SearchItem).album_image ?? x.image) : x.image;
+	return { uri: x.uri, name: x.name, image: image || undefined, tracks: tracks || undefined };
+}
 
 function message(e: unknown) {
 	return e instanceof Error ? e.message : String(e);
@@ -38,6 +60,9 @@ class App {
 
 	pickerOpen = $state(false);
 
+	/** An artist or album page open over home or search. */
+	page = $state<{ kind: 'artist' | 'album'; id: string } | null>(null);
+
 	/** Text in the top bar's search box; non-empty shows the search page. */
 	query = $state('');
 	results = $state<SearchResults | null>(null);
@@ -49,16 +74,30 @@ class App {
 	/** Ticks every second for countdowns and track progress between polls. */
 	now = $state(Date.now());
 
-	/** What ghost plays: a playlist, album or artist; Liked Songs when none is chosen. */
-	chosen = $derived.by((): Playlist => {
-		const uri = this.settings?.context_uri ?? '';
-		return (
-			this.playlists?.find((p) => p.uri === uri) ??
-			(uri
-				? { uri, name: this.settings?.context_name || 'Your pick', image: this.settings?.context_image }
-				: { uri: '', name: LIKED_SONGS })
-		);
+	/** What ghost plays, in order; Liked Songs when nothing is chosen. */
+	queue = $derived.by((): Source[] => {
+		const srcs = this.settings?.sources ?? [];
+		if (!srcs.length) return [{ uri: '', name: LIKED_SONGS }];
+		// Entries saved before the queue existed may lack a name or cover.
+		return srcs.map((s) => {
+			const p = this.playlists?.find((p) => p.uri === s.uri);
+			return {
+				...s,
+				name: s.name || p?.name || (s.uri ? 'Untitled' : LIKED_SONGS),
+				image: s.image || p?.image
+			};
+		});
 	});
+
+	/** The source ghost is playing now, or the one it starts with. */
+	chosen = $derived(this.queue.find((s) => s.uri === this.status?.turn?.uri) ?? this.queue[0]);
+
+	/** The queue entry playing on ghost's device right now, if any. */
+	playingUri = $derived(this.status?.mode === 'afk' ? (this.status.turn?.uri ?? null) : null);
+
+	queued(uri: string) {
+		return this.queue.some((s) => s.uri === uri);
+	}
 
 	#guard(e: unknown, set: (msg: string) => void) {
 		if (e instanceof SignedOut) this.signedOut = true;
@@ -152,14 +191,47 @@ class App {
 		this.#queue.then(() => this.refreshStatus());
 	}
 
-	choose(p: Pick<Playlist, 'uri' | 'name' | 'image'>, done = `Ghost will play ${p.name}`) {
-		if (p.uri === (this.settings?.context_uri ?? '')) return;
-		this.save({ context_uri: p.uri, context_name: p.name, context_image: p.image ?? '' }, done);
+	/** Replaces the queue with one source. */
+	play(src: Source, done = `Ghost will play ${src.name}`) {
+		if (this.queue.length === 1 && this.queue[0].uri === src.uri) return;
+		this.save({ sources: [src] }, done);
+	}
+
+	enqueue(src: Source) {
+		if (this.queued(src.uri)) {
+			toast.info(`${src.name} is already in ghost's queue`);
+			return;
+		}
+		if (this.queue.length >= 50) {
+			toast.error('The queue is full', { description: 'It holds up to 50 entries.' });
+			return;
+		}
+		this.save({ sources: [...this.queue, src] }, `Added ${src.name} to ghost's queue`);
+	}
+
+	dequeue(uri: string) {
+		this.save({ sources: this.queue.filter((s) => s.uri !== uri) });
+	}
+
+	/** Moves a queue entry up (-1) or down (+1). */
+	move(uri: string, by: number) {
+		const q = [...this.queue];
+		const i = q.findIndex((s) => s.uri === uri);
+		const j = i + by;
+		if (i < 0 || j < 0 || j >= q.length) return;
+		[q[i], q[j]] = [q[j], q[i]];
+		this.save({ sources: q });
+	}
+
+	open(kind: 'artist' | 'album', uri: string) {
+		const id = uri.split(':')[2];
+		if (id) this.page = { kind, id };
 	}
 
 	/** Searches Spotify once typing pauses; a newer query cancels the older one. */
 	setQuery(q: string) {
 		this.query = q;
+		this.page = null;
 		clearTimeout(this.#searchTimer);
 		this.#searchAbort?.abort();
 		const text = q.trim();

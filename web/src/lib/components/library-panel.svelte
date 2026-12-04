@@ -6,7 +6,8 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import Volume2Icon from '@lucide/svelte/icons/volume-2';
 	import PinIcon from '@lucide/svelte/icons/pin';
-	import { app, LIKED_SONGS } from '#lib/app.svelte.js';
+	import ListPlusIcon from '@lucide/svelte/icons/list-plus';
+	import { app, LIKED_SONGS, toSource } from '#lib/app.svelte.js';
 	import { pluralize } from '#lib/format.js';
 	import type { Playlist } from '#lib/api.js';
 
@@ -17,7 +18,6 @@
 	const shown = $derived(
 		(app.playlists ?? []).filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()))
 	);
-	const playingHere = $derived(app.status?.mode === 'afk');
 
 	function subtitle(p: Playlist) {
 		if (p.name === LIKED_SONGS && !p.uri) return 'Playlist · your saved songs';
@@ -96,15 +96,16 @@
 			<li class="p-2 text-sm text-muted-foreground">No playlist matches “{query}”.</li>
 		{/if}
 		{#each shown as p (p.uri)}
-			{@const chosen = p.uri === app.chosen.uri}
-			<li>
+			{@const chosen = app.queued(p.uri)}
+			<li class="group relative flex items-center">
 				<button
 					type="button"
-					class="flex w-full items-center gap-3 rounded-md p-2 text-left hover:bg-highlight focus-visible:bg-highlight focus-visible:outline-2 {chosen
+					class="flex w-full items-center gap-3 rounded-md p-2 pr-12 text-left hover:bg-highlight focus-visible:bg-highlight focus-visible:outline-2 {chosen
 						? 'bg-highlight/60'
 						: ''}"
 					aria-current={chosen ? 'true' : undefined}
-					onclick={() => app.choose(p)}
+					aria-label="Play {p.name} with ghost"
+					onclick={() => app.play(toSource(p))}
 				>
 					<Cover src={p.image} name={p.name} class="size-12" />
 					<span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -114,10 +115,23 @@
 							<span class="truncate">{subtitle(p)}</span>
 						</span>
 					</span>
-					{#if chosen && playingHere}
-						<Volume2Icon class="size-4 shrink-0 text-primary" aria-label="Ghost is playing this" />
-					{/if}
 				</button>
+				<span class="absolute right-3 flex items-center">
+					{#if app.playingUri === p.uri}
+						<Volume2Icon class="size-4 shrink-0 text-primary" aria-label="Ghost is playing this" />
+					{:else}
+						<button
+							type="button"
+							class="target grid size-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {chosen
+								? 'text-primary md:opacity-100'
+								: ''}"
+							aria-label={chosen ? `${p.name} is in ghost's queue` : `Add ${p.name} to ghost's queue`}
+							onclick={() => app.enqueue(toSource(p))}
+						>
+							<ListPlusIcon class="size-5" />
+						</button>
+					{/if}
+				</span>
 			</li>
 		{/each}
 	</ul>

@@ -4,11 +4,12 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import Cover from './cover.svelte';
+	import SongRow from './song-row.svelte';
+	import MediaCard from './media-card.svelte';
 	import PlayIcon from '@lucide/svelte/icons/play';
-	import Volume2Icon from '@lucide/svelte/icons/volume-2';
+	import ListPlusIcon from '@lucide/svelte/icons/list-plus';
 	import SearchXIcon from '@lucide/svelte/icons/search-x';
-	import { app } from '#lib/app.svelte.js';
-	import { countdown } from '#lib/format.js';
+	import { app, kindOf, KIND_LABEL, toSource } from '#lib/app.svelte.js';
 	import type { SearchItem } from '#lib/api.js';
 
 	type Filter = 'all' | 'tracks' | 'artists' | 'albums' | 'playlists';
@@ -19,7 +20,6 @@
 		{ value: 'albums', label: 'Albums' },
 		{ value: 'playlists', label: 'Playlists' }
 	];
-	const KIND: Record<string, string> = { track: 'Song', artist: 'Artist', album: 'Album', playlist: 'Playlist' };
 
 	let filter = $state<Filter>('all');
 
@@ -38,94 +38,14 @@
 		);
 	});
 
-	const kind = (item: SearchItem) => item.uri.split(':')[1] ?? '';
-	// Ghost plays whole contexts, so a song stands for its album.
-	const target = (item: SearchItem) =>
-		kind(item) === 'track'
-			? { uri: item.album_uri ?? '', name: item.album_name ?? item.name, image: item.album_image }
-			: { uri: item.uri, name: item.name, image: item.image };
-	const isChosen = (item: SearchItem) => target(item).uri === app.chosen.uri;
-	const label = (item: SearchItem) =>
-		kind(item) === 'track'
-			? `Play ${item.album_name}, the album with ${item.name}, with ghost`
-			: `Play ${item.name} with ghost`;
-
-	function pick(item: SearchItem) {
-		const t = target(item);
-		if (!t.uri) return;
-		app.choose(t, kind(item) === 'track' ? `Ghost will play ${t.name}, the album with ${item.name}` : undefined);
+	// The top result opens artists and albums, plays a playlist, and plays a song's album.
+	function openTop(item: SearchItem) {
+		const kind = kindOf(item.uri);
+		if (kind === 'artist' || kind === 'album') app.open(kind, item.uri);
+		else if (kind === 'track' && item.album_uri) app.open('album', item.album_uri);
+		else app.play(toSource(item));
 	}
 </script>
-
-{#snippet badge(item: SearchItem, cls: string)}
-	{#if isChosen(item) && app.status?.mode === 'afk'}
-		<span class="absolute {cls} grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/40">
-			<Volume2Icon class="size-5" />
-		</span>
-	{:else if !isChosen(item)}
-		<span
-			class="absolute {cls} hidden size-12 translate-y-2 place-items-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-lg shadow-black/40 transition-all group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 md:grid"
-			aria-hidden="true"
-		>
-			<PlayIcon class="size-5 translate-x-px" fill="currentColor" />
-		</span>
-	{/if}
-{/snippet}
-
-{#snippet song(t: SearchItem, wide: boolean)}
-	{@const chosen = isChosen(t)}
-	<li>
-		<button
-			type="button"
-			class="group grid w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2 {wide
-				? 'grid-cols-[2.5rem_minmax(0,1fr)_auto] sm:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,14rem)_3rem]'
-				: 'grid-cols-[2.5rem_minmax(0,1fr)_auto]'}"
-			aria-current={chosen ? 'true' : undefined}
-			aria-label={label(t)}
-			onclick={() => pick(t)}
-		>
-			<span class="relative">
-				<Cover src={t.image} name={t.name} class="size-10" />
-				<span class="absolute inset-0 hidden place-items-center rounded-[4px] bg-black/60 group-hover:grid" aria-hidden="true">
-					<PlayIcon class="size-4" fill="currentColor" />
-				</span>
-			</span>
-			<span class="flex min-w-0 flex-col">
-				<span class="truncate {chosen ? 'text-primary' : ''}">{t.name}</span>
-				<span class="truncate text-sm text-muted-foreground">{t.detail}</span>
-			</span>
-			{#if wide}
-				<span class="hidden truncate text-sm text-muted-foreground sm:block">{t.album_name}</span>
-			{/if}
-			<span class="flex items-center justify-end gap-2 text-sm text-muted-foreground tabular-nums">
-				{#if chosen}<Volume2Icon class="size-4 text-primary" />{/if}
-				{countdown((t.duration_ms ?? 0) / 1000)}
-			</span>
-		</button>
-	</li>
-{/snippet}
-
-{#snippet card(item: SearchItem)}
-	{@const chosen = isChosen(item)}
-	<li>
-		<button
-			type="button"
-			class="group flex w-full flex-col gap-2 rounded-md p-3 text-left transition-colors hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2"
-			aria-current={chosen ? 'true' : undefined}
-			aria-label={label(item)}
-			onclick={() => pick(item)}
-		>
-			<span class="relative">
-				<Cover src={item.image} name={item.name} round={kind(item) === 'artist'} class="w-full shadow-lg shadow-black/40" />
-				{@render badge(item, 'right-2 bottom-2')}
-			</span>
-			<span class="flex min-w-0 flex-col">
-				<span class="truncate font-medium {chosen ? 'text-primary' : ''}">{item.name}</span>
-				<span class="line-clamp-2 text-sm text-muted-foreground">{item.detail}</span>
-			</span>
-		</button>
-	</li>
-{/snippet}
 
 {#snippet grid(id: string, title: string, items: SearchItem[], f: Filter)}
 	{#if items.length}
@@ -140,7 +60,7 @@
 			</div>
 			<ul class="-mx-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 2xl:grid-cols-6">
 				{#each filter === 'all' ? items.slice(0, 6) : items as item, i (item.uri + i)}
-					{@render card(item)}
+					<MediaCard {item} />
 				{/each}
 			</ul>
 		</section>
@@ -187,25 +107,45 @@
 			{#if filter === 'all'}
 				<div class="grid gap-6 lg:grid-cols-[2fr_3fr]">
 					{#if top}
+						{@const kind = kindOf(top.uri)}
 						<section class="flex flex-col gap-2" aria-labelledby="top-title">
 							<h2 id="top-title" class="text-2xl font-bold tracking-tight">Top result</h2>
-							<button
-								type="button"
-								class="group relative flex flex-1 flex-col gap-5 rounded-lg bg-white/7 p-5 text-left transition-colors hover:bg-white/12 focus-visible:bg-white/12 focus-visible:outline-2"
-								aria-current={isChosen(top) ? 'true' : undefined}
-								aria-label={label(top)}
-								onclick={() => pick(top)}
-							>
-								<Cover src={top.image} name={top.name} round={kind(top) === 'artist'} class="size-24 shadow-lg shadow-black/50" />
+							<div class="group relative flex flex-1 flex-col gap-5 rounded-lg bg-white/7 p-5 transition-colors hover:bg-white/12 has-[button:focus-visible]:bg-white/12">
+								<button
+									type="button"
+									class="absolute inset-0 rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-foreground"
+									aria-label="Open {top.name}"
+									onclick={() => openTop(top)}
+								></button>
+								<Cover src={top.image} name={top.name} round={kind === 'artist'} class="pointer-events-none size-24 shadow-lg shadow-black/50" />
 								<span class="flex min-w-0 flex-col gap-1">
-									<span class="line-clamp-2 text-3xl font-bold tracking-tight {isChosen(top) ? 'text-primary' : ''}">{top.name}</span>
+									<span class="line-clamp-2 text-3xl font-bold tracking-tight {app.queued(top.uri) ? 'text-primary' : ''}">{top.name}</span>
 									<span class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-										<span class="font-bold text-foreground">{KIND[kind(top)]}</span>
-										{#if top.detail !== KIND[kind(top)]}<span class="truncate">{top.detail}</span>{/if}
+										<span class="font-bold text-foreground">{KIND_LABEL[kind]}</span>
+										{#if top.detail !== KIND_LABEL[kind]}<span class="truncate">{top.detail}</span>{/if}
 									</span>
 								</span>
-								{@render badge(top, 'right-5 bottom-5')}
-							</button>
+								<span class="absolute right-5 bottom-5 z-10 flex items-center gap-2">
+									<button
+										type="button"
+										class="grid size-10 place-items-center rounded-full bg-black/60 hover:scale-105"
+										aria-label="Add {top.name} to ghost's queue"
+										onclick={() => app.enqueue(toSource(top))}
+									>
+										<ListPlusIcon class="size-5" />
+									</button>
+									{#if kind !== 'track'}
+										<button
+											type="button"
+											class="grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/40 hover:scale-105"
+											aria-label="Play {top.name} with ghost"
+											onclick={() => app.play(toSource(top))}
+										>
+											<PlayIcon class="size-5 translate-x-px" fill="currentColor" />
+										</button>
+									{/if}
+								</span>
+							</div>
 						</section>
 					{/if}
 					{#if r.tracks.length}
@@ -219,9 +159,9 @@
 								{/if}
 							</div>
 							<ul class="flex flex-col">
-								{#each r.tracks.slice(0, 4) as t, i (t.uri + i)}{@render song(t, false)}{/each}
+								{#each r.tracks.slice(0, 4) as t, i (t.uri + i)}<SongRow {t} />{/each}
 							</ul>
-							<p class="px-2 text-xs text-muted-foreground">Picking a song makes ghost play its whole album.</p>
+							<p class="px-2 text-xs text-muted-foreground">Tap a song to play its album, or + to queue just the song.</p>
 						</section>
 					{/if}
 				</div>
@@ -231,10 +171,10 @@
 			{:else if filter === 'tracks'}
 				<section class="flex flex-col gap-2" aria-labelledby="songs-title">
 					<h2 id="songs-title" class="sr-only">Songs</h2>
-					<p class="px-2 text-sm text-muted-foreground">Picking a song makes ghost play its whole album.</p>
+					<p class="px-2 text-sm text-muted-foreground">Tap a song to play its album, or + to queue just the song.</p>
 					{#if r.tracks.length}
 						<ul class="flex flex-col">
-							{#each r.tracks as t, i (t.uri + i)}{@render song(t, true)}{/each}
+							{#each r.tracks as t, i (t.uri + i)}<SongRow {t} album />{/each}
 						</ul>
 					{:else}
 						<p class="px-2 text-muted-foreground">No songs for this search.</p>
