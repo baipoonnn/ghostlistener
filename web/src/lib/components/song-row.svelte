@@ -12,8 +12,9 @@
 	let {
 		t,
 		index,
-		album = false
-	}: { t: SearchItem; index?: number; album?: boolean } = $props();
+		album = false,
+		cover = false
+	}: { t: SearchItem; index?: number; album?: boolean; cover?: boolean } = $props();
 
 	const queued = $derived(app.queued(t.uri));
 	const playing = $derived(app.playingUri === t.uri);
@@ -51,9 +52,12 @@
 			</span>
 		</span>
 	{/if}
-	<span class="flex min-w-0 flex-col">
-		<span class="truncate {playing ? 'text-primary' : ''}">{t.name}</span>
-		<span class="truncate text-sm text-muted-foreground">{t.detail}</span>
+	<span class="flex min-w-0 items-center gap-3">
+		{#if cover && index !== undefined}<Cover src={t.image} name={t.name} class="size-10" />{/if}
+		<span class="flex min-w-0 flex-col">
+			<span class="truncate {playing ? 'text-primary' : ''}">{t.name}</span>
+			<span class="truncate text-sm text-muted-foreground">{t.detail}</span>
+		</span>
 	</span>
 	{#if album}
 		<span class="hidden truncate text-sm text-muted-foreground sm:block">{t.album_name}</span>

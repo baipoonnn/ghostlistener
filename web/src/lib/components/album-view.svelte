@@ -51,7 +51,7 @@
 		/>
 		<section aria-label="Songs">
 			<ul class="flex flex-col">
-				{#each data.tracks as t, i (t.uri + i)}<SongRow {t} index={i + 1} album={kind === 'playlist'} />{/each}
+				{#each data.tracks as t, i (t.uri + i)}<SongRow {t} index={i + 1} album={kind === 'playlist'} cover={kind === 'playlist'} />{/each}
 			</ul>
 		</section>
 	{/if}
