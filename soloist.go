@@ -1,0 +1,210 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// SoloistState is what the local Soloist player last reported.
+type SoloistState struct {
+	Connected  bool      `json:"connected"`
+	LoggedIn   bool      `json:"logged_in"`
+	Active     bool      `json:"active"`
+	Status     string    `json:"status"` // playing, paused, ...
+	TrackURI   string    `json:"track_uri"`
+	TrackName  string    `json:"track_name"`
+	Artists    string    `json:"artists"`
+	DurationMS int       `json:"duration_ms"`
+	PositionMS int       `json:"position_ms"`
+	PositionAt time.Time `json:"position_at"`
+	Speed      float64   `json:"speed"`
+}
+
+// Position estimates the current playback position from the last report.
+func (s SoloistState) Position(now time.Time) int {
+	if s.Status != "playing" || s.PositionAt.IsZero() {
+		return s.PositionMS
+	}
+	return s.PositionMS + int(float64(now.Sub(s.PositionAt).Milliseconds())*s.Speed)
+}
+
+// Soloist keeps a WebSocket open to Soloist's local API and reconnects on loss.
+// The API has no authentication, so it must only ever listen on loopback.
+type Soloist struct {
+	url string
+
+	mu    sync.Mutex
+	conn  *websocket.Conn
+	state SoloistState
+}
+
+func newSoloist(url string) *Soloist { return &Soloist{url: url} }
+
+func (s *Soloist) Snapshot() SoloistState {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state
+}
+
+// Run connects and reads events until ctx ends, reconnecting with backoff.
+func (s *Soloist) Run(ctx context.Context) {
+	backoff := time.Second
+	for ctx.Err() == nil {
+		err := s.session(ctx)
+		s.mu.Lock()
+		s.conn, s.state = nil, SoloistState{}
+		s.mu.Unlock()
+		if ctx.Err() != nil {
+			return
+		}
+		slog.Warn("soloist connection lost", "err", err, "retry_in", backoff)
+		if !sleepCtx(ctx, backoff) {
+			return
+		}
+		backoff = min(backoff*2, 30*time.Second)
+	}
+}
+
+func (s *Soloist) session(ctx context.Context) error {
+	dialCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	conn, _, err := websocket.Dial(dialCtx, s.url, nil)
+	cancel()
+	if err != nil {
+		return err
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(1 << 20)
+	s.mu.Lock()
+	s.conn, s.state.Connected = conn, true
+	s.mu.Unlock()
+	slog.Info("soloist connected", "url", s.url)
+
+	for {
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			return err
+		}
+		s.handle(ctx, data)
+	}
+}
+
+type wsEntity struct {
+	URI         string `json:"uri"`
+	Decorations struct {
+		Identity struct {
+			Name string `json:"name"`
+		} `json:"identity"`
+		Creators []struct {
+			Entity struct {
+				Decorations struct {
+					Identity struct {
+						Name string `json:"name"`
+					} `json:"identity"`
+				} `json:"decorations"`
+			} `json:"entity"`
+		} `json:"creators"`
+		Playback struct {
+			DurationMS int `json:"duration_ms"`
+		} `json:"playback"`
+	} `json:"decorations"`
+}
+
+type wsEvent struct {
+	Type     string    `json:"type"`
+	LoggedIn *bool     `json:"logged_in"`
+	IsActive *bool     `json:"is_active"`
+	Status   string    `json:"status"`
+	Item     *wsEntity `json:"item"`
+	Position *struct {
+		PositionMS  int     `json:"position_ms"`
+		TimestampMS int64   `json:"timestamp_ms"`
+		Speed       float64 `json:"speed"`
+	} `json:"position"`
+	Message string `json:"message"`
+}
+
+func (s *Soloist) handle(ctx context.Context, data []byte) {
+	var ev wsEvent
+	if err := json.Unmarshal(data, &ev); err != nil {
+		slog.Warn("soloist sent invalid json", "err", err)
+		return
+	}
+	s.mu.Lock()
+	st := &s.state
+	if ev.LoggedIn != nil {
+		st.LoggedIn = *ev.LoggedIn
+	}
+	if ev.IsActive != nil {
+		st.Active = *ev.IsActive
+	}
+	switch ev.Type {
+	case "playback_state":
+		st.LoggedIn = true
+		st.Status = ev.Status
+		st.TrackURI, st.TrackName, st.Artists, st.DurationMS = "", "", "", 0
+		if it := ev.Item; it != nil {
+			st.TrackURI, st.TrackName = it.URI, it.Decorations.Identity.Name
+			st.DurationMS = it.Decorations.Playback.DurationMS
+			var names []string
+			for _, c := range it.Decorations.Creators {
+				names = append(names, c.Entity.Decorations.Identity.Name)
+			}
+			st.Artists = strings.Join(names, ", ")
+		}
+		if p := ev.Position; p != nil {
+			st.PositionMS, st.PositionAt, st.Speed = p.PositionMS, time.UnixMilli(p.TimestampMS), p.Speed
+		}
+	}
+	s.mu.Unlock()
+
+	switch {
+	case ev.Type == "playback_state" || ev.Type == "auth_state" && ev.LoggedIn != nil && !*ev.LoggedIn:
+	case ev.Message != "":
+		slog.Warn("soloist", "event", ev.Type, "message", ev.Message)
+	default:
+		// Any other change (track, status, device, position): ask for the full
+		// state instead of patching it field by field.
+		if err := s.send(ctx, map[string]any{"command": "get_state"}); err != nil {
+			slog.Warn("soloist get_state failed", "err", err)
+		}
+	}
+}
+
+var errSoloistDown = errors.New("soloist is not connected")
+
+func (s *Soloist) send(ctx context.Context, cmd map[string]any) error {
+	s.mu.Lock()
+	conn := s.conn
+	s.mu.Unlock()
+	if conn == nil {
+		return errSoloistDown
+	}
+	cmd["type"] = "command"
+	b, _ := json.Marshal(cmd)
+	wctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return conn.Write(wctx, websocket.MessageText, b)
+}
+
+func (s *Soloist) Play(ctx context.Context, uri string) error {
+	return s.send(ctx, map[string]any{"command": "play", "uri": uri})
+}
+
+func (s *Soloist) Pause(ctx context.Context) error {
+	return s.send(ctx, map[string]any{"command": "pause"})
+}
+
+// ShuffleRepeat turns on shuffle and context repeat, so a playlist never runs out.
+func (s *Soloist) ShuffleRepeat(ctx context.Context) error {
+	if err := s.send(ctx, map[string]any{"command": "set_shuffle", "enabled": true}); err != nil {
+		return err
+	}
+	return s.send(ctx, map[string]any{"command": "set_repeat_context", "enabled": true})
+}
