@@ -22,6 +22,22 @@ Status: early development. Nothing to install yet.
 Spotify's terms forbid artificially inflating streams. Running this can get an
 account suspended. Use it on your own account and at your own risk.
 
+## Building from source
+
+The dashboard (SvelteKit, in `web/`) is built to static files and embedded in
+the Go binary, so build it first:
+
+```sh
+npm --prefix web ci
+npm --prefix web run build
+go build -o bin/ghostlistener .
+```
+
+`go build` and `go test` fail with `pattern all:web/build: no matching files`
+until the dashboard has been built once. For UI work, run the Go server and
+`npm --prefix web run dev`; the dev server forwards `/api` and sign-in to Go
+on port 8080.
+
 ## Contributing
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
