@@ -53,7 +53,7 @@
 		{/if}
 	</span>
 	<span class="flex min-w-0 flex-col">
-		<span class="truncate font-medium {queued ? 'text-primary' : ''}">{item.name}</span>
+		<span class="truncate font-medium {app.isContext(item.uri) || playing ? 'text-primary' : ''}">{item.name}</span>
 		<span class="line-clamp-2 text-sm text-muted-foreground">{item.detail}</span>
 	</span>
 </li>

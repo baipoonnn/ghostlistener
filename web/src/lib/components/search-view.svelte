@@ -119,7 +119,7 @@
 								></button>
 								<Cover src={top.image} name={top.name} round={kind === 'artist'} class="pointer-events-none size-24 shadow-lg shadow-black/50" />
 								<span class="flex min-w-0 flex-col gap-1">
-									<span class="line-clamp-2 text-3xl font-bold tracking-tight {app.queued(top.uri) ? 'text-primary' : ''}">{top.name}</span>
+									<span class="line-clamp-2 text-3xl font-bold tracking-tight {app.isContext(top.uri) ? 'text-primary' : ''}">{top.name}</span>
 									<span class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
 										<span class="font-bold text-foreground">{KIND_LABEL[kind]}</span>
 										{#if top.detail !== KIND_LABEL[kind]}<span class="truncate">{top.detail}</span>{/if}

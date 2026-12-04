@@ -96,7 +96,8 @@
 			<li class="p-2 text-sm text-muted-foreground">No playlist matches “{query}”.</li>
 		{/if}
 		{#each shown as p (p.uri)}
-			{@const chosen = app.queued(p.uri)}
+			{@const chosen = app.isContext(p.uri)}
+			{@const queued = app.queued(p.uri)}
 			<li class="group relative flex items-center">
 				<button
 					type="button"
@@ -122,10 +123,10 @@
 					{:else}
 						<button
 							type="button"
-							class="target grid size-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {chosen
+							class="target grid size-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {queued
 								? 'text-primary md:opacity-100'
 								: ''}"
-							aria-label={chosen ? `${p.name} is in ghost's queue` : `Add ${p.name} to ghost's queue`}
+							aria-label={queued ? `${p.name} is in ghost's queue` : `Add ${p.name} to ghost's queue`}
 							onclick={() => app.enqueue(toSource(p))}
 						>
 							<ListPlusIcon class="size-5" />

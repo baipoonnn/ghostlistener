@@ -100,15 +100,11 @@
 					<label for="ghost-enabled" class="font-bold">Ghost {settings.enabled ? 'on' : 'off'}</label>
 					<span class="truncate text-sm text-muted-foreground">
 						{settings.enabled ? 'Plays' : 'Would play'}
-						{#if app.queue.length > 1}
-							<span class="font-medium text-foreground">{app.queue.length} things in turns</span>
-						{:else}
-							<button
-								type="button"
-								class="font-medium text-foreground underline-offset-4 hover:underline"
-								onclick={() => (app.pickerOpen = true)}>{app.chosen.name}</button
-							>
-						{/if}
+						<button
+							type="button"
+							class="font-medium text-foreground underline-offset-4 hover:underline"
+							onclick={() => (app.pickerOpen = true)}>{app.context.name}</button
+						>{app.queue.length ? ` · ${app.queue.length} queued` : ''}
 					</span>
 				</div>
 				<Switch

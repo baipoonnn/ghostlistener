@@ -74,29 +74,32 @@ class App {
 	/** Ticks every second for countdowns and track progress between polls. */
 	now = $state(Date.now());
 
-	/** What ghost plays, in order; Liked Songs when nothing is chosen. */
-	queue = $derived.by((): Source[] => {
-		const srcs = this.settings?.sources ?? [];
-		if (!srcs.length) return [{ uri: '', name: LIKED_SONGS }];
-		// Entries saved before the queue existed may lack a name or cover.
-		return srcs.map((s) => {
-			const p = this.playlists?.find((p) => p.uri === s.uri);
-			return {
-				...s,
-				name: s.name || p?.name || (s.uri ? 'Untitled' : LIKED_SONGS),
-				image: s.image || p?.image
-			};
-		});
-	});
+	// Entries saved by older versions may lack a name or cover.
+	#fill = (s: Source): Source => {
+		const p = this.playlists?.find((p) => p.uri === s.uri);
+		return { ...s, name: s.name || p?.name || (s.uri ? 'Untitled' : LIKED_SONGS), image: s.image || p?.image };
+	};
 
-	/** The source ghost is playing now, or the one it starts with. */
-	chosen = $derived(this.queue.find((s) => s.uri === this.status?.turn?.uri) ?? this.queue[0]);
+	/** What ghost plays from, on repeat: Spotify's "Playing from". */
+	context = $derived(this.#fill(this.settings?.context ?? { uri: '', name: LIKED_SONGS }));
 
-	/** The queue entry playing on ghost's device right now, if any. */
+	/** Spotify's "Next in queue": plays before the context, each entry once. */
+	queue = $derived((this.settings?.queue ?? []).map(this.#fill));
+
+	/** What ghost plays now: a queue entry while one is playing, else the context. */
+	chosen = $derived(
+		(this.status?.turn?.queued && this.queue.find((s) => s.uri === this.status?.turn?.uri)) || this.context
+	);
+
+	/** What is playing on ghost's device right now, if anything. */
 	playingUri = $derived(this.status?.mode === 'afk' ? (this.status.turn?.uri ?? null) : null);
 
 	queued(uri: string) {
 		return this.queue.some((s) => s.uri === uri);
+	}
+
+	isContext(uri: string) {
+		return this.context.uri === uri;
 	}
 
 	#guard(e: unknown, set: (msg: string) => void) {
@@ -191,10 +194,10 @@ class App {
 		this.#queue.then(() => this.refreshStatus());
 	}
 
-	/** Replaces the queue with one source. */
+	/** Plays from a new context. The queue stays, as in Spotify. */
 	play(src: Source, done = `Ghost will play ${src.name}`) {
-		if (this.queue.length === 1 && this.queue[0].uri === src.uri) return;
-		this.save({ sources: [src] }, done);
+		if (this.isContext(src.uri)) return;
+		this.save({ context: src }, done);
 	}
 
 	enqueue(src: Source) {
@@ -206,11 +209,15 @@ class App {
 			toast.error('The queue is full', { description: 'It holds up to 50 entries.' });
 			return;
 		}
-		this.save({ sources: [...this.queue, src] }, `Added ${src.name} to ghost's queue`);
+		this.save({ queue: [...this.queue, src] }, `Added ${src.name} to ghost's queue`);
 	}
 
 	dequeue(uri: string) {
-		this.save({ sources: this.queue.filter((s) => s.uri !== uri) });
+		this.save({ queue: this.queue.filter((s) => s.uri !== uri) });
+	}
+
+	clearQueue() {
+		this.save({ queue: [] }, 'Cleared the queue');
 	}
 
 	/** Moves a queue entry up (-1) or down (+1). */
@@ -220,7 +227,7 @@ class App {
 		const j = i + by;
 		if (i < 0 || j < 0 || j >= q.length) return;
 		[q[i], q[j]] = [q[j], q[i]];
-		this.save({ sources: q });
+		this.save({ queue: q });
 	}
 
 	open(kind: 'artist' | 'album', uri: string) {

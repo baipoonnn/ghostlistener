@@ -35,11 +35,11 @@ export interface Status {
 	poll_seconds?: number;
 	last_error?: string;
 	/** Ghost's place in its queue: the source and how far into its turn. */
-	turn?: { uri: string; song: number; songs: number };
+	turn?: { uri: string; queued: boolean; song: number; songs?: number };
 	updated_at: string;
 }
 
-/** One entry in ghost's queue. uri "" means Liked Songs. */
+/** Something ghost can play. uri "" means Liked Songs. */
 export interface Source {
 	uri: string;
 	name: string;
@@ -50,9 +50,11 @@ export interface Source {
 export interface Settings {
 	enabled: boolean;
 	grace_minutes: number;
-	sources: Source[]; // empty means Liked Songs
+	/** What ghost plays from, on repeat, like Spotify's "Playing from". */
+	context: Source;
+	/** Plays first, in order; each entry leaves once played, like Spotify's queue. */
+	queue: Source[];
 	shuffle: boolean;
-	turn_songs: number; // songs per source while shuffling; 0 plays each through
 }
 
 /** One hit from Spotify search. Songs carry the album ghost plays for them. */

@@ -52,7 +52,7 @@
 		</span>
 	{/if}
 	<span class="flex min-w-0 flex-col">
-		<span class="truncate {queued ? 'text-primary' : ''}">{t.name}</span>
+		<span class="truncate {playing ? 'text-primary' : ''}">{t.name}</span>
 		<span class="truncate text-sm text-muted-foreground">{t.detail}</span>
 	</span>
 	{#if album}
