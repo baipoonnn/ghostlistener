@@ -61,7 +61,7 @@ class App {
 	pickerOpen = $state(false);
 
 	/** An artist or album page open over home or search. */
-	page = $state<{ kind: 'artist' | 'album'; id: string } | null>(null);
+	page = $state<{ kind: 'artist' | 'album' | 'playlist'; id: string } | null>(null);
 
 	/** Text in the top bar's search box; non-empty shows the search page. */
 	query = $state('');
@@ -135,6 +135,7 @@ class App {
 			// plays: reload what changed so every open tab stays current.
 			if (prev && prev.settings_rev !== this.status.settings_rev && !this.saving) this.loadSettings();
 			if (prev && prev.plays_rev !== this.status.plays_rev) this.loadStats();
+			if (prev && prev.music?.linked !== this.status.music?.linked) this.loadPlaylists();
 		} catch (e) {
 			this.#guard(e, (m) => (this.statusError = m));
 		}
@@ -260,7 +261,12 @@ class App {
 		this.save({ queue: q });
 	}
 
-	open(kind: 'artist' | 'album', uri: string) {
+	/** Playlists open only through the music connection; elsewhere tapping one plays it. */
+	get opensPlaylists() {
+		return !!this.status?.music?.linked;
+	}
+
+	open(kind: 'artist' | 'album' | 'playlist', uri: string) {
 		const id = uri.split(':')[2];
 		if (id) this.page = { kind, id };
 	}

@@ -37,6 +37,8 @@ export interface Status {
 	/** Ghost's place in its queue: the source and how far into its turn. */
 	settings_rev: number;
 	plays_rev: number;
+	/** The private connection that reads any playlist. */
+	music: MusicStatus;
 	turn?: { uri: string; queued: boolean; pool: boolean; song: number; songs?: number };
 	updated_at: string;
 }
@@ -80,6 +82,17 @@ export interface ArtistPage {
 	popular: SearchItem[];
 	albums: SearchItem[];
 	singles: SearchItem[];
+}
+
+export interface MusicStatus {
+	linked: boolean;
+	pairing?: { url: string; code: string; expires_at: string };
+	error?: string;
+}
+
+export interface PlaylistPage {
+	playlist: SearchItem;
+	tracks: SearchItem[];
 }
 
 export interface AlbumPage {
@@ -188,5 +201,8 @@ export const api = {
 	search: (q: string, signal?: AbortSignal) =>
 		call<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`, { signal }),
 	artist: (id: string) => call<ArtistPage>(`/api/artists/${encodeURIComponent(id)}`),
-	album: (id: string) => call<AlbumPage>(`/api/albums/${encodeURIComponent(id)}`)
+	album: (id: string) => call<AlbumPage>(`/api/albums/${encodeURIComponent(id)}`),
+	playlist: (id: string) => call<PlaylistPage>(`/api/playlists/${encodeURIComponent(id)}`),
+	musicPair: () => call<MusicStatus>('/api/music/pair', { method: 'POST' }),
+	musicUnlink: () => call<MusicStatus>('/api/music', { method: 'DELETE' })
 };

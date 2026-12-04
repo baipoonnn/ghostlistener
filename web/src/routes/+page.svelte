@@ -48,8 +48,8 @@
 			<main bind:this={main} class="panel-scroll min-w-0 flex-1 bg-card lg:rounded-lg">
 				{#if app.page?.kind === 'artist'}
 					<ArtistView id={app.page.id} />
-				{:else if app.page?.kind === 'album'}
-					<AlbumView id={app.page.id} />
+				{:else if app.page}
+					<AlbumView id={app.page.id} kind={app.page.kind} />
 				{:else if app.query.trim()}
 					<SearchView />
 				{:else}

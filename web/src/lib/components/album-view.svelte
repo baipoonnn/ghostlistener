@@ -5,18 +5,23 @@
 	import SongRow from './song-row.svelte';
 	import { app } from '#lib/app.svelte.js';
 	import { pluralize } from '#lib/format.js';
-	import { api, SignedOut, type AlbumPage } from '#lib/api.js';
+	import { api, SignedOut, type SearchItem } from '#lib/api.js';
 
-	let { id }: { id: string } = $props();
+	// An album or a playlist page: a header and its songs.
+	let { id, kind = 'album' }: { id: string; kind?: 'album' | 'playlist' } = $props();
 
-	let data = $state<AlbumPage | null>(null);
+	let data = $state<{ head: SearchItem; tracks: SearchItem[] } | null>(null);
 	let error = $state('');
+	const label = $derived(kind === 'playlist' ? 'Playlist' : 'Album');
 
 	async function load(id: string) {
 		data = null;
 		error = '';
 		try {
-			const d = await api.album(id);
+			const d =
+				kind === 'playlist'
+					? await api.playlist(id).then((p) => ({ head: p.playlist, tracks: p.tracks }))
+					: await api.album(id).then((a) => ({ head: a.album, tracks: a.tracks }));
 			if (id === app.page?.id) data = d;
 		} catch (e) {
 			if (e instanceof SignedOut) app.signedOut = true;
@@ -32,7 +37,7 @@
 	{#if error}
 		<div class="flex flex-col items-start gap-3">
 			<Button variant="secondary" size="pill" onclick={() => (app.page = null)}>Back</Button>
-			<p class="text-muted-foreground">Couldn't open this album: {error}</p>
+			<p class="text-muted-foreground">Couldn't open this {label.toLowerCase()}: {error}</p>
 			<Button variant="secondary" size="pill" onclick={() => load(id)}>Try again</Button>
 		</div>
 	{:else if !data}
@@ -41,12 +46,12 @@
 		<Skeleton class="h-64 w-full rounded-lg" />
 	{:else}
 		<PageHeader
-			item={{ ...data.album, detail: [data.album.detail, data.album.tracks ? pluralize(data.album.tracks, 'song') : ''].filter(Boolean).join(' · ') }}
-			label="Album"
+			item={{ ...data.head, detail: [data.head.detail, data.head.tracks ? pluralize(data.head.tracks, 'song') : ''].filter(Boolean).join(' · ') }}
+			{label}
 		/>
 		<section aria-label="Songs">
 			<ul class="flex flex-col">
-				{#each data.tracks as t, i (t.uri + i)}<SongRow {t} index={i + 1} />{/each}
+				{#each data.tracks as t, i (t.uri + i)}<SongRow {t} index={i + 1} album={kind === 'playlist'} />{/each}
 			</ul>
 		</section>
 	{/if}

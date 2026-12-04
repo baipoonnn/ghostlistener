@@ -14,7 +14,7 @@
 	const kind = $derived(kindOf(item.uri));
 	const queued = $derived(app.queued(item.uri));
 	const playing = $derived(app.playingUri === item.uri);
-	const opens = $derived(kind === 'artist' || kind === 'album');
+	const opens = $derived(kind === 'artist' || kind === 'album' || (kind === 'playlist' && app.opensPlaylists));
 </script>
 
 <li class="group relative flex flex-col gap-2 rounded-md p-3 transition-colors hover:bg-white/10 has-[button:focus-visible]:bg-white/10">
@@ -22,7 +22,7 @@
 		type="button"
 		class="absolute inset-0 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-foreground"
 		aria-label={opens ? `Open ${item.name}` : `Play ${item.name} with ghost`}
-		onclick={() => (opens ? app.open(kind as 'artist' | 'album', item.uri) : app.play(toSource(item)))}
+		onclick={() => (opens ? app.open(kind as 'artist' | 'album' | 'playlist', item.uri) : app.play(toSource(item)))}
 	></button>
 	<!-- The art sits above the card's button: let clicks through except on its own buttons. -->
 	<span class="pointer-events-none relative">

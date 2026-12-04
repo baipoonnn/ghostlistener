@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MusicLink from './music-link.svelte';
 	import Cover from './cover.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
@@ -75,6 +76,7 @@
 		</div>
 	</header>
 
+	<div class="px-2 pb-2 empty:hidden"><MusicLink /></div>
 	<ul class="panel-scroll flex min-h-0 flex-1 flex-col px-2 pb-2">
 		{#if app.playlists === null}
 			{#if app.playlistsError}
@@ -105,8 +107,8 @@
 						? 'bg-highlight/60'
 						: ''}"
 					aria-current={chosen ? 'true' : undefined}
-					aria-label="Play {p.name} with ghost"
-					onclick={() => app.play(toSource(p))}
+					aria-label={p.uri && app.opensPlaylists ? `Open ${p.name}` : `Play ${p.name} with ghost`}
+					onclick={() => (p.uri && app.opensPlaylists ? app.open('playlist', p.uri) : app.play(toSource(p)))}
 				>
 					<Cover src={p.image} name={p.name} class="size-12" />
 					<span class="flex min-w-0 flex-1 flex-col gap-0.5">

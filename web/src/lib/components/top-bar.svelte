@@ -4,7 +4,9 @@
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import XIcon from '@lucide/svelte/icons/x';
+	import UnlinkIcon from '@lucide/svelte/icons/unlink';
 	import { app } from '#lib/app.svelte.js';
+	import { api } from '#lib/api.js';
 
 	const account = $derived(app.status?.account_id ?? '');
 </script>
@@ -72,6 +74,16 @@
 				<span class="truncate">{account || 'your Spotify account'}</span>
 			</DropdownMenu.Label>
 			<DropdownMenu.Separator />
+			{#if app.status?.music?.linked}
+				<DropdownMenu.Item
+					onclick={async () => {
+						await api.musicUnlink().catch(() => {});
+						app.refreshStatus();
+					}}
+				>
+					<UnlinkIcon /> Unlink music connection
+				</DropdownMenu.Item>
+			{/if}
 			<DropdownMenu.Item>
 				{#snippet child({ props })}
 					<a {...props} href="/logout" data-sveltekit-reload>
