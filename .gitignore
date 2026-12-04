@@ -1,0 +1,24 @@
+# Secrets and local state
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.key
+credentials.json
+state/
+
+# Build output
+/bin/
+/dist/
+*.exe
+
+# Node (commitlint tooling)
+node_modules/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
