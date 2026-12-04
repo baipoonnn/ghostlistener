@@ -93,6 +93,8 @@ type Status struct {
 	PollSeconds      int          `json:"poll_seconds"`
 	LastError        string       `json:"last_error,omitempty"`
 	Turn             *TurnStatus  `json:"turn,omitempty"` // ghost's place in its queue
+	SettingsRev      int64        `json:"settings_rev"`   // changes when settings (or tokens) are saved
+	PlaysRev         int64        `json:"plays_rev"`      // changes when a play is logged
 	UpdatedAt        time.Time    `json:"updated_at"`
 }
 

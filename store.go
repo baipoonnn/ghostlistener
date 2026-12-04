@@ -95,6 +95,15 @@ type Store struct {
 	mu  sync.Mutex
 	dir string
 	st  State
+	// Change counters, so open dashboards know to reload (reset on restart).
+	rev, plays int64
+}
+
+// Revs returns how often the state and the play log have changed.
+func (s *Store) Revs() (state, plays int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.rev, s.plays
 }
 
 func openStore(dir string) (*Store, error) {
@@ -137,6 +146,7 @@ func (s *Store) Update(fn func(*State)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	fn(&s.st)
+	s.rev++
 	return s.save()
 }
 
@@ -161,5 +171,6 @@ func (s *Store) AppendPlay(p Play) error {
 		return err
 	}
 	defer f.Close()
+	s.plays++
 	return json.NewEncoder(f).Encode(p)
 }

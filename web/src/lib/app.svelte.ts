@@ -122,8 +122,13 @@ class App {
 
 	async refreshStatus() {
 		try {
+			const prev = this.status;
 			this.status = await api.status();
 			this.statusError = '';
+			// Ghost edits settings too (a played queue entry leaves), and logs
+			// plays: reload what changed so every open tab stays current.
+			if (prev && prev.settings_rev !== this.status.settings_rev && !this.saving) this.loadSettings();
+			if (prev && prev.plays_rev !== this.status.plays_rev) this.loadStats();
 		} catch (e) {
 			this.#guard(e, (m) => (this.statusError = m));
 		}

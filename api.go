@@ -124,7 +124,9 @@ func (h *apiHandlers) lookup(ctx context.Context, c *CountItem, artist bool) {
 }
 
 func (h *apiHandlers) status(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, h.ctl.Status())
+	s := h.ctl.Status()
+	s.SettingsRev, s.PlaysRev = h.store.Revs()
+	writeJSON(w, http.StatusOK, s)
 }
 
 func (h *apiHandlers) getSettings(w http.ResponseWriter, r *http.Request) {

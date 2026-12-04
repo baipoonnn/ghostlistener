@@ -35,6 +35,8 @@ export interface Status {
 	poll_seconds?: number;
 	last_error?: string;
 	/** Ghost's place in its queue: the source and how far into its turn. */
+	settings_rev: number;
+	plays_rev: number;
 	turn?: { uri: string; queued: boolean; pool: boolean; song: number; songs?: number };
 	updated_at: string;
 }
