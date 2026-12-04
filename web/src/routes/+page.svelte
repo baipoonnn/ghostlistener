@@ -5,9 +5,18 @@
 	import LibraryPanel from '#lib/components/library-panel.svelte';
 	import HomeView from '#lib/components/home-view.svelte';
 	import SearchView from '#lib/components/search-view.svelte';
+	import ArtistView from '#lib/components/artist-view.svelte';
+	import AlbumView from '#lib/components/album-view.svelte';
 	import NowPlayingPanel from '#lib/components/now-playing-panel.svelte';
 	import PlaylistPicker from '#lib/components/playlist-picker.svelte';
 	import { app } from '#lib/app.svelte.js';
+
+	let main = $state<HTMLElement | null>(null);
+	// A new artist or album page starts at the top, like any page.
+	$effect(() => {
+		void app.page;
+		main?.scrollTo(0, 0);
+	});
 
 	$effect(() => app.start());
 </script>
@@ -32,8 +41,12 @@
 			<aside class="hidden w-[clamp(17rem,22vw,26rem)] flex-col rounded-lg bg-card lg:flex" aria-label="Your Library">
 				<LibraryPanel />
 			</aside>
-			<main class="panel-scroll min-w-0 flex-1 bg-card lg:rounded-lg">
-				{#if app.query.trim()}
+			<main bind:this={main} class="panel-scroll min-w-0 flex-1 bg-card lg:rounded-lg">
+				{#if app.page?.kind === 'artist'}
+					<ArtistView id={app.page.id} />
+				{:else if app.page?.kind === 'album'}
+					<AlbumView id={app.page.id} />
+				{:else if app.query.trim()}
 					<SearchView />
 				{:else}
 					<HomeView />
