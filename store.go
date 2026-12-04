@@ -70,10 +70,11 @@ func (s Settings) pooled() bool { return s.Mode == "pool" }
 
 // State is everything that must survive a restart, except the play log.
 type State struct {
-	UserID     string   `json:"user_id"`
-	Token      Token    `json:"token"`
-	Settings   Settings `json:"settings"`
-	SessionKey []byte   `json:"session_key"` // signs dashboard cookies
+	UserID     string      `json:"user_id"`
+	Token      Token       `json:"token"`
+	Settings   Settings    `json:"settings"`
+	SessionKey []byte      `json:"session_key"`     // signs dashboard cookies
+	Music      *MusicCreds `json:"music,omitempty"` // the music connection's login
 }
 
 // Play is one track seen playing, on any of the user's devices.
