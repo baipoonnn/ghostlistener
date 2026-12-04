@@ -79,4 +79,14 @@ func TestTracker(t *testing.T) {
 	if p := tr.observe(sec(135), nil, "ghost"); p == nil || p.TrackURI != "c" {
 		t.Fatalf("stopping should close the current play, got %+v", p)
 	}
+
+	// The user takes over mid-track: Spotify continues the same track on the phone.
+	tr.observe(sec(200), remote("ghost", "d", 0, true), "ghost")
+	tr.observe(sec(250), remote("ghost", "d", 50_000, true), "ghost")
+	tr.observe(sec(260), remote("phone", "d", 60_000, true), "ghost")
+	tr.observe(sec(300), remote("phone", "d", 100_000, true), "ghost")
+	p = tr.observe(sec(305), nil, "ghost")
+	if p == nil || p.AFKMS != 60_000 || !p.AFK || p.PlayedMS != 100_000 || p.Device != "phone" {
+		t.Fatalf("handover mid-track: want 60 s AFK credit of 100 s, got %+v", p)
+	}
 }

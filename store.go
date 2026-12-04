@@ -40,7 +40,8 @@ type Play struct {
 	DurationMS int       `json:"duration_ms"`
 	PlayedMS   int       `json:"played_ms"`
 	Device     string    `json:"device"`
-	AFK        bool      `json:"afk"`
+	AFKMS      int       `json:"afk_ms"` // part of PlayedMS that played on our device
+	AFK        bool      `json:"afk"`    // AFKMS alone was enough to count the stream
 }
 
 // One JSON file plus an append-only JSONL log; move to SQLite if

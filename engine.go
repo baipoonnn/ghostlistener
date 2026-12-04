@@ -95,7 +95,9 @@ const countedMS = 30_000
 
 // tracker turns player snapshots into finished plays.
 type tracker struct {
-	cur *Play
+	cur      *Play
+	lastPos  int
+	lastOurs bool
 }
 
 // observe returns a play that just ended and lasted long enough to count, or nil.
@@ -115,15 +117,23 @@ func (t *tracker) observe(now time.Time, r *PlayerState, ourDevice string) *Play
 	if r == nil || r.Item == nil {
 		return done
 	}
+	ours := r.Device.Name == ourDevice
 	if t.cur == nil {
 		t.cur = &Play{
 			StartedAt: now.Add(-time.Duration(r.ProgressMS) * time.Millisecond),
 			TrackURI:  r.Item.URI, Name: r.Item.Name, Artists: r.Item.ArtistNames(),
 			DurationMS: r.Item.DurationMS,
 		}
+		t.lastPos, t.lastOurs = 0, ours
 	}
+	// Spotify keeps the same track going when playback moves between devices,
+	// so credit each stretch to the device that was playing at its start.
+	if d := r.ProgressMS - t.lastPos; d > 0 && t.lastOurs {
+		t.cur.AFKMS += d
+	}
+	t.lastPos, t.lastOurs = r.ProgressMS, ours
 	t.cur.PlayedMS = max(t.cur.PlayedMS, r.ProgressMS)
 	t.cur.Device = r.Device.Name
-	t.cur.AFK = r.Device.Name == ourDevice
+	t.cur.AFK = t.cur.AFKMS >= countedMS
 	return done
 }
