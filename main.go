@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/signal"
 	"slices"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -104,6 +103,7 @@ type TurnStatus struct {
 	Queued bool   `json:"queued"`          // playing a queue entry, not the context
 	Song   int    `json:"song"`            // songs started so far
 	Songs  int    `json:"songs,omitempty"` // a queue entry's length; the context has none
+	Pool   bool   `json:"pool"`            // drawn from the pool
 }
 
 type controller struct {
@@ -202,14 +202,15 @@ func (c *controller) tick(ctx context.Context) {
 	}
 	// After a restart ghost may already be playing but has lost its place in
 	// the queue, so it starts again from the head.
-	if d.Start || d.Mode == ModeAFK && !c.started {
-		src, queued := head(st.Settings)
-		if err := c.start(ctx, st.UserID, st.Settings.Shuffle, src, queued); err != nil {
+	startedNow := d.Start || d.Mode == ModeAFK && !c.started
+	if startedNow {
+		if err := c.start(ctx, st.UserID, st.Settings, nextTurn(st.Settings)); err != nil {
 			s.LastError = "start: " + err.Error()
 			slog.Warn("taking over playback failed", "err", err)
 		}
 	}
-	if d.Mode == ModeAFK && c.started {
+	// Not in the tick that started: its snapshot still shows the old song.
+	if d.Mode == ModeAFK && c.started && !startedNow {
 		c.advance(ctx, st, &s, now)
 	}
 	if c.started {
@@ -217,6 +218,7 @@ func (c *controller) tick(ctx context.Context) {
 		if c.turn.Queued {
 			s.Turn.Songs = budget(c.turn.Src)
 		}
+		s.Turn.Pool = c.turn.Pool
 	}
 }
 
@@ -229,18 +231,18 @@ func (c *controller) advance(ctx context.Context, st State, s *Status, now time.
 	// Only the dashboard decides how ghost plays: undo shuffle, Smart Shuffle
 	// or repeat changes made from a phone. Plain shuffle also ends Smart Shuffle.
 	if o := s.Ours; o.Repeat != "" {
-		wrongMix := o.Shuffle != set.Shuffle || o.Smart
+		wrongMix := o.Shuffle != mix(set) || o.Smart
 		if wrongMix && c.fixedMix {
 			// Soloist can ignore shuffle-on once shuffle was turned off mid-
 			// playlist (seen live); playing the source again applies it.
 			c.fixedMix = false
-			if err := c.start(ctx, st.UserID, set.Shuffle, c.turn.Src, c.turn.Queued); err != nil {
+			if err := c.start(ctx, st.UserID, set, c.turn); err != nil {
 				s.LastError = "shuffle: " + err.Error()
 			}
 			return
 		}
 		if wrongMix {
-			c.sol.SetShuffle(ctx, set.Shuffle)
+			c.sol.SetShuffle(ctx, mix(set))
 		}
 		c.fixedMix = wrongMix
 		if o.Repeat != "context" {
@@ -250,15 +252,18 @@ func (c *controller) advance(ctx context.Context, st State, s *Status, now time.
 	newSong := c.turn.count(s.Ours.TrackURI, s.Ours.Position(now))
 	want, queued := head(set)
 	switch {
+	case !present(set, c.turn):
+	case c.turn.Pool:
+		if c.turn.Songs <= 1 { // pool mode draws again for every song
+			return
+		}
 	case c.turn.Queued && c.turn.Songs > budget(c.turn.Src):
 		set = c.pop(c.turn.Src.URI)
-		want, queued = head(set)
-	case !present(set, c.turn):
 	case newSong && (want.URI != c.turn.Src.URI || queued != c.turn.Queued):
 	default:
 		return
 	}
-	if err := c.start(ctx, st.UserID, set.Shuffle, want, queued); err != nil {
+	if err := c.start(ctx, st.UserID, set, nextTurn(set)); err != nil {
 		s.LastError = "next in queue: " + err.Error()
 		slog.Warn("moving to the next source failed", "err", err)
 	}
@@ -279,33 +284,43 @@ func (c *controller) pop(uri string) Settings {
 	return out
 }
 
-// start plays a source on Soloist: the context on repeat, or a queue entry.
-func (c *controller) start(ctx context.Context, userID string, shuffle bool, src Source, queued bool) error {
+// mix is the shuffle ghost plays with: pool mode always shuffles, so each
+// draw lands on a random song of its source.
+func mix(s Settings) bool { return s.Shuffle || s.pooled() }
+
+// start plays a turn's source on Soloist: the context on repeat, a queue
+// entry, or a pool draw.
+func (c *controller) start(ctx context.Context, userID string, set Settings, t turn) error {
+	src, shuffle := t.Src, mix(set)
 	uri := contextURI(src, userID)
-	slog.Info("taking over playback", "context", uri, "name", src.Name, "queued", queued)
+	slog.Info("taking over playback", "context", uri, "name", src.Name, "queued", t.Queued, "pool", t.Pool)
 	if err := c.sol.Activate(ctx); err != nil {
 		return err
 	}
-	if err := c.sol.Play(ctx, uri); err != nil {
+	// Shuffle goes first: set before play, Soloist starts on a random song.
+	// Set after, it starts on the first song, and skipping on from there
+	// always lands on the same second song (seen live).
+	if err := c.sol.SetShuffle(ctx, shuffle); err != nil {
 		return err
 	}
-	if err := c.sol.SetShuffle(ctx, shuffle); err != nil {
+	ours := c.sol.Snapshot()
+	if t.Pool && ours.ContextURI == uri && ours.Status == "playing" {
+		// Playing the same source again resumes its last song; the next
+		// shuffled song is the random pick.
+		if err := c.sol.SkipNext(ctx); err != nil {
+			return err
+		}
+	} else if err := c.sol.Play(ctx, uri); err != nil {
 		return err
 	}
 	if err := c.sol.Repeat(ctx); err != nil {
 		return err
 	}
-	if !c.started || src.URI != c.turn.Src.URI || queued != c.turn.Queued {
+	if !c.started || t.Pool || src.URI != c.turn.Src.URI || t.Queued != c.turn.Queued {
 		// Count from the next tick: by then Soloist has moved to the new song,
 		// even when it is the same track it was playing before.
-		c.turn = turn{Src: src, Queued: queued}
+		c.turn = turn{Src: src, Queued: t.Queued, Pool: t.Pool}
 	}
 	c.started = true
-	if !shuffle || strings.HasPrefix(src.URI, "spotify:track:") {
-		return nil
-	}
-	// Play starts at the context's first track even with shuffle on, which
-	// would give that one track a stream on every takeover. Skip to a random one.
-	// That first track ends before the next tick, so it is never counted.
-	return c.sol.SkipNext(ctx)
+	return nil
 }

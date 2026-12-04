@@ -38,23 +38,27 @@ func (s Settings) validate() string {
 	switch {
 	case s.GraceMinutes < 1 || s.GraceMinutes > 120:
 		return "grace_minutes must be between 1 and 120"
-	case len(s.Queue) > 50:
-		return "the queue holds at most 50 entries"
+	case s.Mode != "" && s.Mode != "classic" && s.Mode != "pool":
+		return "mode must be classic or pool"
+	case len(s.Queue) > 50 || len(s.Pool) > 50:
+		return "the queue and the pool hold at most 50 entries each"
 	case strings.HasPrefix(s.Context.URI, "spotify:track:"):
 		return "ghost plays from a playlist, album or artist, not a single song"
 	}
 	if msg := s.Context.validate(); msg != "" {
 		return "context: " + msg
 	}
-	seen := map[string]bool{}
-	for _, src := range s.Queue {
-		if msg := src.validate(); msg != "" {
-			return "queue: " + msg
+	for name, list := range map[string][]Source{"queue": s.Queue, "pool": s.Pool} {
+		seen := map[string]bool{}
+		for _, src := range list {
+			if msg := src.validate(); msg != "" {
+				return name + ": " + msg
+			}
+			if seen[src.URI] {
+				return "the " + name + " has the same entry twice"
+			}
+			seen[src.URI] = true
 		}
-		if seen[src.URI] {
-			return "the queue has the same entry twice"
-		}
-		seen[src.URI] = true
 	}
 	return ""
 }
@@ -137,6 +141,9 @@ func (h *apiHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Queue == nil {
 		s.Queue = []Source{}
+	}
+	if s.Pool == nil {
+		s.Pool = []Source{}
 	}
 	s.Sources, s.ContextURI, s.ContextName, s.ContextImage = nil, "", "", "" // older layouts
 	if msg := s.validate(); msg != "" {

@@ -34,6 +34,10 @@ type Settings struct {
 	Context Source   `json:"context"`
 	Queue   []Source `json:"queue"`
 	Shuffle bool     `json:"shuffle"` // shuffle the songs within what ghost plays
+	// Mode "pool" mixes every song of the Pool's sources instead: each song is
+	// drawn from a random source, weighted by size. "" or "classic" is the above.
+	Mode string   `json:"mode"`
+	Pool []Source `json:"pool"`
 
 	// Older layouts, moved into Context and Queue on load.
 	Sources      []Source `json:"sources,omitempty"`
@@ -56,8 +60,13 @@ func (s *Settings) migrate() {
 			s.Queue = []Source{}
 		}
 	}
+	if s.Pool == nil {
+		s.Pool = []Source{}
+	}
 	s.Sources, s.ContextURI, s.ContextName, s.ContextImage = nil, "", "", ""
 }
+
+func (s Settings) pooled() bool { return s.Mode == "pool" }
 
 // State is everything that must survive a restart, except the play log.
 type State struct {

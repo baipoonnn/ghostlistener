@@ -1,6 +1,10 @@
 package main
 
-import "strings"
+import (
+	"math/rand/v2"
+	"slices"
+	"strings"
+)
 
 // defaultQueuedSongs is how long a queued entry of unknown size (an artist)
 // plays before ghost moves on.
@@ -11,6 +15,7 @@ const defaultQueuedSongs = 10
 type turn struct {
 	Src       Source
 	Queued    bool
+	Pool      bool // one song drawn from the pool
 	Songs     int
 	lastTrack string
 	lastPos   int
@@ -42,7 +47,36 @@ func budget(src Source) int {
 	return defaultQueuedSongs
 }
 
-// head is what ghost should play now: the first queued entry, else the context.
+// pick draws a pool source, weighted by its size, so every song in the pool is
+// about equally likely. An empty pool is Liked Songs.
+func pick(pool []Source, intn func(int) int) Source {
+	total := 0
+	for _, p := range pool {
+		total += budget(p)
+	}
+	if total == 0 {
+		return Source{}
+	}
+	n := intn(total)
+	for _, p := range pool {
+		if n -= budget(p); n < 0 {
+			return p
+		}
+	}
+	return pool[len(pool)-1]
+}
+
+// nextTurn is what ghost should start now.
+func nextTurn(s Settings) turn {
+	if s.pooled() {
+		return turn{Src: pick(s.Pool, rand.IntN), Pool: true}
+	}
+	src, queued := head(s)
+	return turn{Src: src, Queued: queued}
+}
+
+// head is what ghost should play now in classic mode: the first queued entry,
+// else the context.
 func head(s Settings) (Source, bool) {
 	if len(s.Queue) > 0 {
 		return s.Queue[0], true
@@ -52,6 +86,15 @@ func head(s Settings) (Source, bool) {
 
 // present reports whether a turn's source is still the context or queued.
 func present(s Settings, t turn) bool {
+	if t.Pool != s.pooled() {
+		return false
+	}
+	if t.Pool {
+		if len(s.Pool) == 0 {
+			return t.Src.URI == ""
+		}
+		return slices.ContainsFunc(s.Pool, func(p Source) bool { return p.URI == t.Src.URI })
+	}
 	if !t.Queued {
 		return t.Src.URI == s.Context.URI
 	}

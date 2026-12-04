@@ -67,3 +67,21 @@ func TestMigrate(t *testing.T) {
 		t.Error("migrate changed settings that were already current")
 	}
 }
+
+func TestPick(t *testing.T) {
+	pool := []Source{{URI: "a", Tracks: 1}, {URI: "b", Tracks: 3}}
+	got := map[string]int{}
+	for n := range 4 { // every draw value once: a once, b three times
+		got[pick(pool, func(int) int { return n }).URI]++
+	}
+	if got["a"] != 1 || got["b"] != 3 {
+		t.Errorf("draws = %v, want a:1 b:3", got)
+	}
+	if pick(nil, func(int) int { return 0 }).URI != "" {
+		t.Error("an empty pool should play Liked Songs")
+	}
+	s := Settings{Mode: "pool", Pool: pool, Context: Source{URI: "ctx"}}
+	if !present(s, turn{Src: Source{URI: "b"}, Pool: true}) || present(s, turn{Src: Source{URI: "ctx"}}) {
+		t.Error("switching to pool mode should end a classic turn")
+	}
+}
