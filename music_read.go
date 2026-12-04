@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -291,4 +292,34 @@ func songItem(uri string, t *metadatapb.Track) SearchItem {
 	}
 	s.Image = s.AlbumImage
 	return s
+}
+
+// OwnerName returns a Spotify user's display name, or "" if unknown. Names are
+// read once and kept.
+func (m *Music) OwnerName(ctx context.Context, username string) string {
+	m.metaMu.Lock()
+	name, ok := m.meta["user:"+username]
+	m.metaMu.Unlock()
+	if ok {
+		return name.Name
+	}
+	sp, err := m.client()
+	if err != nil {
+		return ""
+	}
+	resp, err := sp.Request(ctx, "GET", "/user-profile-view/v3/profile/"+url.PathEscape(username), nil, nil, nil)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	var p struct {
+		Name string `json:"name"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&p) != nil {
+		return ""
+	}
+	m.metaMu.Lock()
+	m.meta["user:"+username] = SearchItem{Name: p.Name}
+	m.metaMu.Unlock()
+	return p.Name
 }

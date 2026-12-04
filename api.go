@@ -428,12 +428,31 @@ func (h *apiHandlers) musicLibrary(ctx context.Context, cache string) ([]Playlis
 			}
 		}
 	}
+	// Owners come as user IDs; look up each one's name once, in parallel.
+	names := map[string]string{}
+	var owners []string
+	for _, p := range lists {
+		if _, ok := names[p.Owner]; !ok {
+			names[p.Owner] = ""
+			owners = append(owners, p.Owner)
+		}
+	}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, owner := range owners {
+		wg.Go(func() {
+			n := h.music.OwnerName(ctx, owner)
+			mu.Lock()
+			names[owner] = n
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
 	out := []PlaylistOption{{URI: "", Name: "Liked Songs"}}
 	for _, p := range lists {
-		if k, ok := known[p.URI]; ok {
-			p.Image = cmp.Or(p.Image, k.Image)
-			p.Owner = cmp.Or(k.Owner, p.Owner)
-		}
+		k := known[p.URI]
+		p.Image = cmp.Or(p.Image, k.Image)
+		p.Owner = cmp.Or(names[p.Owner], k.Owner, p.Owner)
 		out = append(out, p)
 	}
 	return out, nil
@@ -462,7 +481,8 @@ func (h *apiHandlers) playlist(w http.ResponseWriter, r *http.Request) {
 	if upstream(w, err, "Spotify did not return that playlist's songs, try again") {
 		return
 	}
-	page := PlaylistPage{Playlist: SearchItem{URI: head.URI, Name: head.Name, Image: head.Image, Detail: head.Owner, Tracks: len(songs)}, Tracks: songs}
+	owner := cmp.Or(h.music.OwnerName(r.Context(), head.Owner), head.Owner)
+	page := PlaylistPage{Playlist: SearchItem{URI: head.URI, Name: head.Name, Image: head.Image, Detail: owner, Tracks: len(songs)}, Tracks: songs}
 	writeJSON(w, http.StatusOK, page)
 }
 
