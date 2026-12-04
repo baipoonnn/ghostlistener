@@ -30,6 +30,9 @@ type API struct {
 	store *Store
 	http  *http.Client
 	mu    sync.Mutex // one token refresh at a time
+
+	// Endpoints Spotify told us to leave alone for a while, until when.
+	waits sync.Map // "GET me/playlists" -> time.Time
 }
 
 func newAPI(cfg Config, store *Store) *API {
@@ -100,6 +103,11 @@ func (a *API) accessToken(ctx context.Context, force bool) (string, error) {
 // leaves out untouched. A long Retry-After fails at once: Spotify has asked
 // for hours before, and a request held that long ties up the browser too.
 func (a *API) do(ctx context.Context, method, path string, out any) (status int, err error) {
+	key := method + " " + strings.TrimPrefix(strings.SplitN(path, "?", 2)[0], "/")
+	if until, ok := a.waits.Load(key); ok && time.Now().Before(until.(time.Time)) {
+		// Asking again during a cooldown can only make it longer.
+		return http.StatusTooManyRequests, fmt.Errorf("Spotify is limiting requests; try again in %s", time.Until(until.(time.Time)).Round(time.Minute))
+	}
 	backoff := time.Second
 	refreshed := false
 	for attempt := 0; attempt < 5; attempt++ {
@@ -133,6 +141,7 @@ func (a *API) do(ctx context.Context, method, path string, out any) (status int,
 				wait = time.Duration(s) * time.Second
 			}
 			if wait > 10*time.Second {
+				a.waits.Store(key, time.Now().Add(wait))
 				return resp.StatusCode, fmt.Errorf("Spotify is limiting requests; try again in %s", wait.Round(time.Minute))
 			}
 			if !sleepCtx(ctx, wait) {
