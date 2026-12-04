@@ -15,7 +15,8 @@ const defaultQueuedSongs = 10
 type turn struct {
 	Src       Source
 	Queued    bool
-	Pool      bool // one song drawn from the pool
+	Pool      bool   // one song drawn from the pool
+	Track     string // mixed pool: the one song this turn plays
 	Songs     int
 	lastTrack string
 	lastPos   int

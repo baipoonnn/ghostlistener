@@ -130,6 +130,8 @@ type controller struct {
 	started  bool // turn is set
 	fixedMix bool // shuffle was corrected last tick
 	music    *Music
+	mix      mixer
+	upNext   *turn // mixed pool: the song waiting in Soloist's queue
 }
 
 func (c *controller) Status() Status {
@@ -214,7 +216,7 @@ func (c *controller) tick(ctx context.Context) {
 	// the queue, so it starts again from the head.
 	startedNow := d.Start || d.Mode == ModeAFK && !c.started
 	if startedNow {
-		if err := c.start(ctx, st.UserID, st.Settings, nextTurn(st.Settings)); err != nil {
+		if err := c.start(ctx, st.UserID, st.Settings, c.next(ctx, st.Settings)); err != nil {
 			s.LastError = "start: " + err.Error()
 			slog.Warn("taking over playback failed", "err", err)
 		}
@@ -259,6 +261,10 @@ func (c *controller) advance(ctx context.Context, st State, s *Status, now time.
 			c.sol.Repeat(ctx)
 		}
 	}
+	if c.turn.Track != "" && present(set, c.turn) {
+		c.advanceMix(ctx, st, s, now)
+		return
+	}
 	newSong := c.turn.count(s.Ours.TrackURI, s.Ours.Position(now))
 	want, queued := head(set)
 	switch {
@@ -273,7 +279,7 @@ func (c *controller) advance(ctx context.Context, st State, s *Status, now time.
 	default:
 		return
 	}
-	if err := c.start(ctx, st.UserID, set, nextTurn(set)); err != nil {
+	if err := c.start(ctx, st.UserID, set, c.next(ctx, set)); err != nil {
 		s.LastError = "next in queue: " + err.Error()
 		slog.Warn("moving to the next source failed", "err", err)
 	}
@@ -314,7 +320,14 @@ func (c *controller) start(ctx context.Context, userID string, set Settings, t t
 		return err
 	}
 	ours := c.sol.Snapshot()
-	if t.Pool && ours.ContextURI == uri && ours.Status == "playing" {
+	if t.Track != "" {
+		// A mixed pool song plays on its own, with the next one queued behind it.
+		uri = t.Track
+		if err := c.sol.Play(ctx, uri); err != nil {
+			return err
+		}
+		c.queueNext(ctx, set)
+	} else if t.Pool && ours.ContextURI == uri && ours.Status == "playing" {
 		// Playing the same source again resumes its last song; the next
 		// shuffled song is the random pick.
 		if err := c.sol.SkipNext(ctx); err != nil {
@@ -326,11 +339,59 @@ func (c *controller) start(ctx context.Context, userID string, set Settings, t t
 	if err := c.sol.Repeat(ctx); err != nil {
 		return err
 	}
+	if t.Track == "" {
+		c.upNext = nil
+	}
 	if !c.started || t.Pool || src.URI != c.turn.Src.URI || t.Queued != c.turn.Queued {
 		// Count from the next tick: by then Soloist has moved to the new song,
 		// even when it is the same track it was playing before.
-		c.turn = turn{Src: src, Queued: t.Queued, Pool: t.Pool}
+		c.turn = turn{Src: src, Queued: t.Queued, Pool: t.Pool, Track: t.Track}
 	}
 	c.started = true
 	return nil
+}
+
+// next is the turn to start: in pool mode with the music connection, one song
+// of the mixed pool; otherwise what nextTurn draws.
+func (c *controller) next(ctx context.Context, set Settings) turn {
+	t := nextTurn(set)
+	if t.Pool && c.music.Status().Linked {
+		if song, ok := c.mix.draw(ctx, c.music, set); ok {
+			t.Src, t.Track = song.Src, song.Track
+		}
+	}
+	return t
+}
+
+// queueNext draws the following song and puts it in Soloist's queue.
+func (c *controller) queueNext(ctx context.Context, set Settings) {
+	t := c.next(ctx, set)
+	if t.Track == "" {
+		c.upNext = nil
+		return
+	}
+	if err := c.sol.AddToQueue(ctx, t.Track); err != nil {
+		slog.Warn("queueing the next pool song failed", "err", err)
+		c.upNext = nil
+		return
+	}
+	c.upNext = &t
+}
+
+// advanceMix follows a mixed pool: when the queued song starts it becomes the
+// turn and another is queued. If the song starts over instead (the queued one
+// was lost, Soloist repeats a lone song), the next song is played directly.
+func (c *controller) advanceMix(ctx context.Context, st State, s *Status, now time.Time) {
+	track, pos := s.Ours.TrackURI, s.Ours.Position(now)
+	switch {
+	case c.upNext != nil && track == c.upNext.Track:
+		t := *c.upNext
+		t.Songs, t.lastTrack, t.lastPos = 1, track, pos
+		c.turn = t
+		c.queueNext(ctx, st.Settings)
+	case c.turn.count(track, pos) && (track == c.turn.Track || c.upNext == nil) && c.turn.Songs > 1:
+		if err := c.start(ctx, st.UserID, st.Settings, c.next(ctx, st.Settings)); err != nil {
+			s.LastError = "next pool song: " + err.Error()
+		}
+	}
 }

@@ -243,6 +243,11 @@ func (s *Soloist) SkipNext(ctx context.Context) error {
 	return s.send(ctx, map[string]any{"command": "skip_next"})
 }
 
+// AddToQueue puts one song next in Soloist's queue.
+func (s *Soloist) AddToQueue(ctx context.Context, track string) error {
+	return s.send(ctx, map[string]any{"command": "add_to_queue", "uri": track})
+}
+
 func (s *Soloist) Pause(ctx context.Context) error {
 	return s.send(ctx, map[string]any{"command": "pause"})
 }
