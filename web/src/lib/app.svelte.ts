@@ -1,8 +1,17 @@
 // Shared dashboard state: one place that talks to the Go API.
 import { toast } from 'svelte-sonner';
-import { api, SignedOut, type Playlist, type Settings, type Stats, type Status } from './api.js';
+import {
+	api,
+	SignedOut,
+	type Playlist,
+	type SearchResults,
+	type Settings,
+	type Stats,
+	type Status
+} from './api.js';
 
 const POLL_MS = 5000;
+const SEARCH_DELAY_MS = 300;
 export const LIKED_SONGS = 'Liked Songs';
 
 function message(e: unknown) {
@@ -29,15 +38,25 @@ class App {
 
 	pickerOpen = $state(false);
 
+	/** Text in the top bar's search box; non-empty shows the search page. */
+	query = $state('');
+	results = $state<SearchResults | null>(null);
+	searchError = $state('');
+	searching = $state(false);
+	#searchTimer: ReturnType<typeof setTimeout> | undefined;
+	#searchAbort: AbortController | undefined;
+
 	/** Ticks every second for countdowns and track progress between polls. */
 	now = $state(Date.now());
 
-	/** The playlist ghost plays; Liked Songs when none is chosen. */
+	/** What ghost plays: a playlist, album or artist; Liked Songs when none is chosen. */
 	chosen = $derived.by((): Playlist => {
 		const uri = this.settings?.context_uri ?? '';
 		return (
 			this.playlists?.find((p) => p.uri === uri) ??
-			(uri ? { uri, name: 'Your playlist' } : { uri: '', name: LIKED_SONGS })
+			(uri
+				? { uri, name: this.settings?.context_name || 'Your pick', image: this.settings?.context_image }
+				: { uri: '', name: LIKED_SONGS })
 		);
 	});
 
@@ -133,9 +152,38 @@ class App {
 		this.#queue.then(() => this.refreshStatus());
 	}
 
-	choose(p: Playlist) {
+	choose(p: Pick<Playlist, 'uri' | 'name' | 'image'>, done = `Ghost will play ${p.name}`) {
 		if (p.uri === (this.settings?.context_uri ?? '')) return;
-		this.save({ context_uri: p.uri }, `Ghost will play ${p.name}`);
+		this.save({ context_uri: p.uri, context_name: p.name, context_image: p.image ?? '' }, done);
+	}
+
+	/** Searches Spotify once typing pauses; a newer query cancels the older one. */
+	setQuery(q: string) {
+		this.query = q;
+		clearTimeout(this.#searchTimer);
+		this.#searchAbort?.abort();
+		const text = q.trim();
+		if (!text) {
+			this.results = null;
+			this.searchError = '';
+			this.searching = false;
+			return;
+		}
+		this.searching = true;
+		this.#searchTimer = setTimeout(async () => {
+			const ac = new AbortController();
+			this.#searchAbort = ac;
+			try {
+				const r = await api.search(text, ac.signal);
+				if (ac.signal.aborted) return;
+				this.results = r;
+				this.searchError = '';
+			} catch (e) {
+				if (!ac.signal.aborted) this.#guard(e, (m) => (this.searchError = m));
+			} finally {
+				if (!ac.signal.aborted) this.searching = false;
+			}
+		}, SEARCH_DELAY_MS);
 	}
 
 	setEnabled(on: boolean) {

@@ -39,8 +39,29 @@ export interface Status {
 
 export interface Settings {
 	enabled: boolean;
-	context_uri: string; // "" means Liked Songs
+	context_uri: string; // playlist, album or artist; "" means Liked Songs
 	grace_minutes: number;
+	context_name?: string;
+	context_image?: string;
+}
+
+/** One hit from Spotify search. Songs carry the album ghost plays for them. */
+export interface SearchItem {
+	uri: string;
+	name: string;
+	detail?: string;
+	image?: string;
+	album_uri?: string;
+	album_name?: string;
+	album_image?: string;
+	duration_ms?: number;
+}
+
+export interface SearchResults {
+	tracks: SearchItem[];
+	artists: SearchItem[];
+	albums: SearchItem[];
+	playlists: SearchItem[];
 }
 
 export interface Playlist {
@@ -131,5 +152,7 @@ export const api = {
 	saveSettings: (s: Settings) =>
 		call<Settings>('/api/settings', { method: 'PUT', body: JSON.stringify(s) }),
 	playlists: () => call<Playlist[]>('/api/playlists'),
-	stats: (days: number) => call<Stats>(`/api/stats?days=${days}`)
+	stats: (days: number) => call<Stats>(`/api/stats?days=${days}`),
+	search: (q: string, signal?: AbortSignal) =>
+		call<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`, { signal })
 };

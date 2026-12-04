@@ -11,7 +11,8 @@
 	// Chosen playlist first, then the library in Spotify's order.
 	const quick = $derived.by(() => {
 		const all = app.playlists ?? [];
-		const chosen = all.find((p) => p.uri === app.chosen.uri);
+		// An album or artist picked in search isn't in the library, so add it.
+		const chosen = all.find((p) => p.uri === app.chosen.uri) ?? (app.chosen.uri ? app.chosen : undefined);
 		return [...(chosen ? [chosen] : []), ...all.filter((p) => p !== chosen)].slice(0, 8);
 	});
 
