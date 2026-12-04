@@ -1,0 +1,13 @@
+{
+  "name": "ghostlistener",
+  "private": true,
+  "description": "Commit tooling only. The app itself is Go.",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "commitlint": "commitlint"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0"
+  }
+}
