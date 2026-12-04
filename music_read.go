@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -81,7 +82,9 @@ func (m *Music) Library(ctx context.Context) ([]PlaylistOption, error) {
 				o.TrackCount = int(meta[i].GetLength())
 				o.Owner = meta[i].GetOwnerUsername()
 			}
-			out = append(out, o)
+			if o.Name != "" { // no attributes: deleted or unavailable
+				out = append(out, o)
+			}
 		}
 		from += len(items)
 		if !page.GetContents().GetTruncated() || len(items) == 0 {
@@ -322,4 +325,55 @@ func (m *Music) OwnerName(ctx context.Context, username string) string {
 	m.meta["user:"+username] = SearchItem{Name: p.Name}
 	m.metaMu.Unlock()
 	return p.Name
+}
+
+// mosaic is Spotify's cover for a playlist without a picture: the first four
+// different album covers in a grid, or the first cover when there are fewer.
+func mosaic(songs []SearchItem) string {
+	var ids []string
+	for _, s := range songs {
+		_, id, ok := strings.Cut(s.AlbumImage, "/image/")
+		if ok && !slices.Contains(ids, id) {
+			if ids = append(ids, id); len(ids) == 4 {
+				return "https://mosaic.scdn.co/640/" + strings.Join(ids, "")
+			}
+		}
+	}
+	if len(songs) > 0 {
+		return songs[0].AlbumImage
+	}
+	return ""
+}
+
+// Cover returns a playlist's mosaic from its first songs, read once and kept.
+func (m *Music) Cover(ctx context.Context, uri string) string {
+	m.metaMu.Lock()
+	c, ok := m.meta["cover:"+uri]
+	m.metaMu.Unlock()
+	if ok {
+		return c.Image
+	}
+	sp, err := m.client()
+	if err != nil {
+		return ""
+	}
+	page, err := list(ctx, sp, "/playlist/v2/playlist/"+strings.TrimPrefix(uri, "spotify:playlist:"), 0, 20)
+	if err != nil {
+		return ""
+	}
+	var uris []string
+	for _, it := range page.GetContents().GetItems() {
+		if strings.HasPrefix(it.GetUri(), "spotify:track:") {
+			uris = append(uris, it.GetUri())
+		}
+	}
+	songs, err := m.Songs(ctx, uris)
+	if err != nil {
+		return ""
+	}
+	img := mosaic(songs)
+	m.metaMu.Lock()
+	m.meta["cover:"+uri] = SearchItem{Image: img}
+	m.metaMu.Unlock()
+	return img
 }

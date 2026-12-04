@@ -175,19 +175,21 @@ type PlaylistOption struct {
 }
 
 func (h *apiHandlers) playlists(w http.ResponseWriter, r *http.Request) {
+	// The Web API first, as spotifast does: it gives covers (mosaics too) and
+	// owner names. The music connection fills in when it refuses.
 	cache := filepath.Join(h.store.dir, "playlists.json")
-	if h.music.Status().Linked {
-		if out, err := h.musicLibrary(r.Context(), cache); err == nil {
-			writeJSON(w, http.StatusOK, out)
-			return
-		} else {
-			slog.Warn("music library failed, trying the Web API", "err", err)
-		}
-	}
 	lists, err := h.api.Playlists(r.Context())
 	if errors.Is(err, errNotLinked) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
+	}
+	if err != nil && h.music.Status().Linked {
+		out, merr := h.musicLibrary(r.Context(), cache)
+		if merr == nil {
+			writeJSON(w, http.StatusOK, out)
+			return
+		}
+		slog.Warn("music library failed", "err", merr)
 	}
 	if err != nil {
 		// Serve the last list that worked: Spotify can refuse this for hours.
@@ -455,6 +457,13 @@ func (h *apiHandlers) musicLibrary(ctx context.Context, cache string) ([]Playlis
 		p.Owner = cmp.Or(names[p.Owner], k.Owner, p.Owner)
 		out = append(out, p)
 	}
+	// Playlists without a picture of their own get a mosaic, as in Spotify.
+	for i := range out {
+		if out[i].Image == "" && out[i].URI != "" {
+			wg.Go(func() { out[i].Image = h.music.Cover(ctx, out[i].URI) })
+		}
+	}
+	wg.Wait()
 	return out, nil
 }
 
@@ -482,6 +491,7 @@ func (h *apiHandlers) playlist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	owner := cmp.Or(h.music.OwnerName(r.Context(), head.Owner), head.Owner)
+	head.Image = cmp.Or(head.Image, mosaic(songs))
 	page := PlaylistPage{Playlist: SearchItem{URI: head.URI, Name: head.Name, Image: head.Image, Detail: owner, Tracks: len(songs)}, Tracks: songs}
 	writeJSON(w, http.StatusOK, page)
 }
