@@ -106,6 +106,18 @@
 	body {
 		@apply bg-background text-foreground font-sans antialiased;
 	}
+	/* Tailwind v4 gives buttons the default cursor; Spotify shows a hand on
+	   everything that can be clicked. */
+	button:not(:disabled),
+	[role='button']:not([aria-disabled='true']),
+	[role='menuitem']:not([data-disabled]),
+	[role='option']:not([data-disabled]),
+	[role='switch'],
+	a[href],
+	summary,
+	label:has(input:not([type='search']):not([type='text'])) {
+		cursor: pointer;
+	}
 	h1,
 	h2,
 	h3 {
