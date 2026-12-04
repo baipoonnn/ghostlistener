@@ -4,64 +4,66 @@ import "testing"
 
 func TestTurnCount(t *testing.T) {
 	var tr turn
+	started := 0
 	for _, s := range []struct {
 		track string
 		pos   int
 	}{{"a", 0}, {"a", 60_000}, {"", 0}, {"b", 1000}, {"b", 200_000}, {"b", 500}, {"b", 9000}} {
-		tr.count(s.track, s.pos)
+		if tr.count(s.track, s.pos) {
+			started++
+		}
 	}
-	if tr.Songs != 3 { // a, b, b again on repeat
-		t.Errorf("songs = %d, want 3", tr.Songs)
+	if tr.Songs != 3 || started != 3 { // a, b, b again on repeat
+		t.Errorf("songs = %d, started = %d, want 3", tr.Songs, started)
 	}
 }
 
 func TestBudget(t *testing.T) {
-	shuffle := Settings{Shuffle: true, TurnSongs: 5}
 	cases := []struct {
 		src  Source
-		s    Settings
 		want int
 	}{
-		{Source{URI: "spotify:track:x"}, shuffle, 1},
-		{Source{URI: "spotify:album:x", Tracks: 3}, shuffle, 3},
-		{Source{URI: "spotify:playlist:x", Tracks: 300}, shuffle, 5},
-		{Source{URI: "spotify:playlist:x", Tracks: 300}, Settings{}, 300},
-		{Source{URI: "spotify:artist:x"}, Settings{}, defaultTurnSongs},
+		{Source{URI: "spotify:track:x"}, 1},
+		{Source{URI: "spotify:album:x", Tracks: 9}, 9},
+		{Source{URI: "spotify:artist:x"}, defaultQueuedSongs},
 	}
 	for _, c := range cases {
-		if got := budget(c.src, c.s); got != c.want {
-			t.Errorf("budget(%v, %+v) = %d, want %d", c.src, c.s, got, c.want)
+		if got := budget(c.src); got != c.want {
+			t.Errorf("budget(%v) = %d, want %d", c.src, got, c.want)
 		}
 	}
 }
 
-func TestNext(t *testing.T) {
-	srcs := []Source{{URI: "a"}, {URI: "b"}, {URI: "c"}}
-	if got := next(srcs, "c", false); got != 0 {
-		t.Errorf("in order after the last: %d, want 0", got)
+func TestHeadAndPresent(t *testing.T) {
+	s := Settings{Context: Source{URI: "ctx"}, Queue: []Source{{URI: "q1"}, {URI: "q2"}}}
+	if src, queued := head(s); src.URI != "q1" || !queued {
+		t.Errorf("head = %v %v, want the first queued entry", src, queued)
 	}
-	if got := next(srcs, "gone", false); got != 0 {
-		t.Errorf("unknown current: %d, want 0", got)
+	if src, queued := head(Settings{Context: Source{URI: "ctx"}}); src.URI != "ctx" || queued {
+		t.Errorf("empty queue: head = %v %v, want the context", src, queued)
 	}
-	for range 50 {
-		if got := next(srcs, "b", true); got == 1 || got < 0 || got > 2 {
-			t.Fatalf("shuffle picked %d", got)
-		}
+	if !present(s, turn{Src: Source{URI: "q2"}, Queued: true}) || present(s, turn{Src: Source{URI: "q3"}, Queued: true}) {
+		t.Error("queued entries")
 	}
-	if got := next(srcs[:1], "a", true); got != 0 {
-		t.Errorf("single source: %d", got)
+	if !present(s, turn{Src: Source{URI: "ctx"}}) || present(s, turn{Src: Source{URI: "old"}}) {
+		t.Error("context")
 	}
 }
 
 func TestMigrate(t *testing.T) {
 	s := Settings{ContextURI: "spotify:playlist:x", ContextName: "Mix"}
 	s.migrate()
-	if len(s.Sources) != 1 || s.Sources[0].Name != "Mix" || s.ContextURI != "" || !s.Shuffle {
-		t.Errorf("migrate: %+v", s)
+	if s.Context.Name != "Mix" || s.Queue == nil || len(s.Queue) != 0 || s.ContextURI != "" || !s.Shuffle {
+		t.Errorf("from a single playlist: %+v", s)
 	}
-	s = Settings{Sources: []Source{}}
+	s = Settings{Sources: []Source{{URI: "a"}, {URI: "b"}}}
+	s.migrate()
+	if s.Context.URI != "a" || len(s.Queue) != 1 || s.Queue[0].URI != "b" || s.Sources != nil {
+		t.Errorf("from the turns queue: %+v", s)
+	}
+	s = Settings{Queue: []Source{}}
 	s.migrate()
 	if s.Shuffle {
-		t.Error("migrate changed a queue that already existed")
+		t.Error("migrate changed settings that were already current")
 	}
 }

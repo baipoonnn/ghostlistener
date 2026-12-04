@@ -34,26 +34,37 @@ func (s Settings) validate() string {
 	switch {
 	case s.GraceMinutes < 1 || s.GraceMinutes > 120:
 		return "grace_minutes must be between 1 and 120"
-	case s.TurnSongs < 0 || s.TurnSongs > 100:
-		return "turn_songs must be between 0 and 100"
-	case len(s.Sources) > 50:
+	case len(s.Queue) > 50:
 		return "the queue holds at most 50 entries"
+	case strings.HasPrefix(s.Context.URI, "spotify:track:"):
+		return "ghost plays from a playlist, album or artist, not a single song"
+	}
+	if msg := s.Context.validate(); msg != "" {
+		return "context: " + msg
 	}
 	seen := map[string]bool{}
-	for _, src := range s.Sources {
-		switch {
-		case src.URI != "" && !sourceURIPattern.MatchString(src.URI):
-			return "each queue entry must be a Spotify playlist, album, artist or song URI, or empty for Liked Songs"
-		case seen[src.URI]:
+	for _, src := range s.Queue {
+		if msg := src.validate(); msg != "" {
+			return "queue: " + msg
+		}
+		if seen[src.URI] {
 			return "the queue has the same entry twice"
-		case utf8.RuneCountInString(src.Name) > 200:
-			return "queue entry names must be at most 200 characters"
-		case len(src.Image) > 500 || src.Image != "" && !strings.HasPrefix(src.Image, "https://"):
-			return "queue entry images must be https URLs"
-		case src.Tracks < 0:
-			return "queue entry track counts can't be negative"
 		}
 		seen[src.URI] = true
+	}
+	return ""
+}
+
+func (src Source) validate() string {
+	switch {
+	case src.URI != "" && !sourceURIPattern.MatchString(src.URI):
+		return "must be a Spotify playlist, album, artist or song URI, or empty for Liked Songs"
+	case utf8.RuneCountInString(src.Name) > 200:
+		return "names must be at most 200 characters"
+	case len(src.Image) > 500 || src.Image != "" && !strings.HasPrefix(src.Image, "https://"):
+		return "images must be https URLs"
+	case src.Tracks < 0:
+		return "track counts can't be negative"
 	}
 	return ""
 }
@@ -80,10 +91,10 @@ func (h *apiHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
 		return
 	}
-	if s.Sources == nil {
-		s.Sources = []Source{}
+	if s.Queue == nil {
+		s.Queue = []Source{}
 	}
-	s.ContextURI, s.ContextName, s.ContextImage = "", "", "" // pre-queue fields
+	s.Sources, s.ContextURI, s.ContextName, s.ContextImage = nil, "", "", "" // older layouts
 	if msg := s.validate(); msg != "" {
 		writeError(w, http.StatusUnprocessableEntity, msg)
 		return
@@ -93,7 +104,7 @@ func (h *apiHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save settings")
 		return
 	}
-	slog.Info("settings changed", "enabled", s.Enabled, "sources", len(s.Sources), "shuffle", s.Shuffle, "grace_minutes", s.GraceMinutes)
+	slog.Info("settings changed", "enabled", s.Enabled, "context", s.Context.URI, "queued", len(s.Queue), "shuffle", s.Shuffle, "grace_minutes", s.GraceMinutes)
 	writeJSON(w, http.StatusOK, s)
 }
 

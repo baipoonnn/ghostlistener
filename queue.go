@@ -1,77 +1,66 @@
 package main
 
-import (
-	"math/rand/v2"
-	"slices"
-	"strings"
-)
+import "strings"
 
-// defaultTurnSongs is the turn length for a source of unknown size, and the
-// default number of songs per turn while shuffling.
-const defaultTurnSongs = 10
+// defaultQueuedSongs is how long a queued entry of unknown size (an artist)
+// plays before ghost moves on.
+const defaultQueuedSongs = 10
 
-// turn is ghost's place in its queue: which source is playing and how many
-// songs of it have started on our device.
+// turn is what ghost is playing: its context, or an entry from the queue, and
+// how many songs of it have started on our device.
 type turn struct {
-	URI       string
+	Src       Source
+	Queued    bool
 	Songs     int
 	lastTrack string
 	lastPos   int
 }
 
-// count notes the track on our device. A new track, or the same one starting
-// over (repeat), is one more song.
-func (t *turn) count(track string, pos int) {
+// count notes the track on our device and reports whether a new song started:
+// a different track, or the same one starting over (repeat).
+func (t *turn) count(track string, pos int) bool {
 	if track == "" {
-		return
+		return false
 	}
-	if track != t.lastTrack || pos+5000 < t.lastPos {
+	started := track != t.lastTrack || pos+5000 < t.lastPos
+	if started {
 		t.Songs++
 	}
 	t.lastTrack, t.lastPos = track, pos
+	return started
 }
 
-// budget is how many songs a source plays before ghost moves to the next one.
-func budget(src Source, s Settings) int {
-	if strings.HasPrefix(src.URI, "spotify:track:") {
+// budget is how many songs a queued entry plays before it leaves the queue,
+// the way Spotify plays queued songs once each.
+func budget(src Source) int {
+	switch {
+	case strings.HasPrefix(src.URI, "spotify:track:"):
 		return 1
+	case src.Tracks > 0:
+		return src.Tracks
 	}
-	n := src.Tracks
-	if n <= 0 {
-		n = defaultTurnSongs
-	}
-	if s.Shuffle && s.TurnSongs > 0 {
-		n = min(n, s.TurnSongs)
-	}
-	return n
+	return defaultQueuedSongs
 }
 
-// queue is the sources ghost plays; Liked Songs when none are chosen.
-func queue(s Settings) []Source {
-	if len(s.Sources) == 0 {
-		return []Source{{URI: "", Name: "Liked Songs"}}
+// head is what ghost should play now: the first queued entry, else the context.
+func head(s Settings) (Source, bool) {
+	if len(s.Queue) > 0 {
+		return s.Queue[0], true
 	}
-	return s.Sources
+	return s.Context, false
 }
 
-// next returns the index of the source after cur: the following one in
-// order, or any other one at random while shuffling.
-func next(srcs []Source, cur string, shuffle bool) int {
-	i := slices.IndexFunc(srcs, func(s Source) bool { return s.URI == cur })
-	if len(srcs) <= 1 {
-		return 0
+// present reports whether a turn's source is still the context or queued.
+func present(s Settings, t turn) bool {
+	if !t.Queued {
+		return t.Src.URI == s.Context.URI
 	}
-	if shuffle {
-		if i < 0 {
-			return rand.IntN(len(srcs))
+	for _, q := range s.Queue {
+		if q.URI == t.Src.URI {
+			return true
 		}
-		j := rand.IntN(len(srcs) - 1)
-		if j >= i {
-			j++
-		}
-		return j
 	}
-	return (i + 1) % len(srcs)
+	return false
 }
 
 // contextURI is what Soloist plays for a source.

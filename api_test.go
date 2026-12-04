@@ -6,7 +6,7 @@ import (
 )
 
 func TestSettingsValidate(t *testing.T) {
-	q := func(srcs ...Source) Settings { return Settings{GraceMinutes: 5, Sources: srcs} }
+	q := func(srcs ...Source) Settings { return Settings{GraceMinutes: 5, Queue: srcs} }
 	cases := []struct {
 		s  Settings
 		ok bool
@@ -18,7 +18,9 @@ func TestSettingsValidate(t *testing.T) {
 		{q(Source{URI: "spotify:track:2MLORSqi25PiSzUu0dZfqH", Image: "https://i.scdn.co/image/ab67"}), true},
 		{Settings{GraceMinutes: 0}, false},
 		{Settings{GraceMinutes: 500}, false},
-		{Settings{GraceMinutes: 5, TurnSongs: -1}, false},
+		{Settings{GraceMinutes: 5, Context: Source{URI: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy"}}, true},
+		{Settings{GraceMinutes: 5, Context: Source{URI: "spotify:track:2MLORSqi25PiSzUu0dZfqH"}}, false},
+		{Settings{GraceMinutes: 5, Context: Source{URI: "javascript:x"}}, false},
 		{q(Source{URI: "https://evil.example"}), false},
 		{q(Source{URI: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy"}, Source{URI: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy"}), false},
 		{q(Source{URI: "", Image: "javascript:alert(1)"}), false},

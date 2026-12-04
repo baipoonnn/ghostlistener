@@ -17,38 +17,46 @@ type Token struct {
 	Expiry  time.Time `json:"expiry"`
 }
 
-// Source is one entry in ghost's queue: a playlist, album, artist or song.
+// Source is something ghost can play: a playlist, album, artist or song.
 // URI "" means Liked Songs.
 type Source struct {
 	URI    string `json:"uri"`
 	Name   string `json:"name"`
 	Image  string `json:"image,omitempty"`
-	Tracks int    `json:"tracks,omitempty"` // size when known; caps how long its turn lasts
+	Tracks int    `json:"tracks,omitempty"` // size when known; how long a queued entry plays
 }
 
 type Settings struct {
-	Enabled      bool     `json:"enabled"`
-	GraceMinutes int      `json:"grace_minutes"`
-	Sources      []Source `json:"sources"`    // played in turns; empty means Liked Songs
-	Shuffle      bool     `json:"shuffle"`    // shuffle songs and pick the next source at random
-	TurnSongs    int      `json:"turn_songs"` // songs per turn while shuffling; 0 plays each source through
+	Enabled      bool `json:"enabled"`
+	GraceMinutes int  `json:"grace_minutes"`
+	// Like Spotify: ghost plays from Context (zero value: Liked Songs) on repeat.
+	// Queue entries play first, in order, and each leaves the queue once played.
+	Context Source   `json:"context"`
+	Queue   []Source `json:"queue"`
+	Shuffle bool     `json:"shuffle"` // shuffle the songs within what ghost plays
 
-	// The single playlist chosen before the queue existed; moved into Sources on load.
-	ContextURI   string `json:"context_uri,omitempty"`
-	ContextName  string `json:"context_name,omitempty"`
-	ContextImage string `json:"context_image,omitempty"`
+	// Older layouts, moved into Context and Queue on load.
+	Sources      []Source `json:"sources,omitempty"`
+	ContextURI   string   `json:"context_uri,omitempty"`
+	ContextName  string   `json:"context_name,omitempty"`
+	ContextImage string   `json:"context_image,omitempty"`
 }
 
-// migrate turns a pre-queue choice into a one-entry queue.
+// migrate moves settings saved by older versions into Context and Queue.
 func (s *Settings) migrate() {
-	if s.Sources == nil {
-		s.Shuffle, s.TurnSongs = true, defaultTurnSongs // the old behaviour
-		s.Sources = []Source{}
-		if s.ContextURI != "" {
-			s.Sources = append(s.Sources, Source{URI: s.ContextURI, Name: s.ContextName, Image: s.ContextImage})
+	if s.Queue == nil {
+		switch {
+		case len(s.Sources) > 0:
+			s.Context, s.Queue = s.Sources[0], s.Sources[1:]
+		case s.Sources == nil: // before any queue, ghost always shuffled
+			s.Shuffle = true
+			s.Context = Source{URI: s.ContextURI, Name: s.ContextName, Image: s.ContextImage}
+		}
+		if s.Queue == nil {
+			s.Queue = []Source{}
 		}
 	}
-	s.ContextURI, s.ContextName, s.ContextImage = "", "", ""
+	s.Sources, s.ContextURI, s.ContextName, s.ContextImage = nil, "", "", ""
 }
 
 // State is everything that must survive a restart, except the play log.

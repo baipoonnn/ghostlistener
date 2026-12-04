@@ -100,9 +100,10 @@ type Status struct {
 const ModeNotLinked Mode = "not_linked"
 
 type TurnStatus struct {
-	URI   string `json:"uri"`
-	Song  int    `json:"song"`
-	Songs int    `json:"songs"`
+	URI    string `json:"uri"`
+	Queued bool   `json:"queued"`          // playing a queue entry, not the context
+	Song   int    `json:"song"`            // songs started so far
+	Songs  int    `json:"songs,omitempty"` // a queue entry's length; the context has none
 }
 
 type controller struct {
@@ -200,7 +201,8 @@ func (c *controller) tick(ctx context.Context) {
 		}
 	}
 	if d.Start {
-		if err := c.start(ctx, st, false); err != nil {
+		src, queued := head(st.Settings)
+		if err := c.start(ctx, st.UserID, st.Settings.Shuffle, src, queued); err != nil {
 			s.LastError = "start: " + err.Error()
 			slog.Warn("taking over playback failed", "err", err)
 		}
@@ -209,68 +211,75 @@ func (c *controller) tick(ctx context.Context) {
 		c.advance(ctx, st, &s, now)
 	}
 	if c.started {
-		src := c.current(st.Settings)
-		s.Turn = &TurnStatus{URI: c.turn.URI, Song: max(c.turn.Songs, 0), Songs: budget(src, st.Settings)}
-	}
-}
-
-// current is the source of the running turn, or a zero Source if it left the queue.
-func (c *controller) current(s Settings) Source {
-	for _, src := range queue(s) {
-		if src.URI == c.turn.URI {
-			return src
+		s.Turn = &TurnStatus{URI: c.turn.Src.URI, Queued: c.turn.Queued, Song: max(c.turn.Songs, 0)}
+		if c.turn.Queued {
+			s.Turn.Songs = budget(c.turn.Src)
 		}
 	}
-	return Source{URI: c.turn.URI}
 }
 
-// advance counts songs while ghost plays and moves to the next source when
-// the turn is used up or its source was removed from the queue.
+// advance follows Spotify's rules while ghost plays: a queued entry leaves the
+// queue once its songs have played; a newly queued entry starts when the
+// current song ends; and a new context, or a removed queue entry, takes effect
+// at once.
 func (c *controller) advance(ctx context.Context, st State, s *Status, now time.Time) {
-	if st.Settings.Shuffle != c.shuffleSet {
-		if err := c.sol.SetShuffle(ctx, st.Settings.Shuffle); err == nil {
-			c.shuffleSet = st.Settings.Shuffle
+	set := st.Settings
+	if set.Shuffle != c.shuffleSet {
+		if err := c.sol.SetShuffle(ctx, set.Shuffle); err == nil {
+			c.shuffleSet = set.Shuffle
 		}
 	}
-	c.turn.count(s.Ours.TrackURI, s.Ours.Position(now))
-	src := c.current(st.Settings)
-	removed := !slices.ContainsFunc(queue(st.Settings), func(q Source) bool { return q.URI == c.turn.URI })
-	if removed || c.turn.Songs > budget(src, st.Settings) {
-		if err := c.start(ctx, st, true); err != nil {
-			s.LastError = "next in queue: " + err.Error()
-			slog.Warn("moving to the next source failed", "err", err)
-		}
+	newSong := c.turn.count(s.Ours.TrackURI, s.Ours.Position(now))
+	want, queued := head(set)
+	switch {
+	case c.turn.Queued && c.turn.Songs > budget(c.turn.Src):
+		set = c.pop(c.turn.Src.URI)
+		want, queued = head(set)
+	case !present(set, c.turn):
+	case newSong && (want.URI != c.turn.Src.URI || queued != c.turn.Queued):
+	default:
+		return
+	}
+	if err := c.start(ctx, st.UserID, set.Shuffle, want, queued); err != nil {
+		s.LastError = "next in queue: " + err.Error()
+		slog.Warn("moving to the next source failed", "err", err)
 	}
 }
 
-// start plays a source from the queue on Soloist. A takeover resumes the
-// running turn's source; with advance, or when that source left the queue,
-// it moves on to the next one.
-func (c *controller) start(ctx context.Context, st State, advance bool) error {
-	srcs := queue(st.Settings)
-	i := slices.IndexFunc(srcs, func(s Source) bool { return s.URI == c.turn.URI })
-	if advance || !c.started || i < 0 {
-		i = next(srcs, c.turn.URI, st.Settings.Shuffle)
+// pop removes a played entry from the front of the queue and returns the settings after.
+func (c *controller) pop(uri string) Settings {
+	var out Settings
+	err := c.store.Update(func(st *State) {
+		if q := st.Settings.Queue; len(q) > 0 && q[0].URI == uri {
+			st.Settings.Queue = slices.Clone(q[1:])
+		}
+		out = st.Settings
+	})
+	if err != nil {
+		slog.Error("saving the queue failed", "err", err)
 	}
-	src := srcs[i]
-	uri := contextURI(src, st.UserID)
-	slog.Info("taking over playback", "context", uri, "name", src.Name)
+	return out
+}
+
+// start plays a source on Soloist: the context on repeat, or a queue entry.
+func (c *controller) start(ctx context.Context, userID string, shuffle bool, src Source, queued bool) error {
+	uri := contextURI(src, userID)
+	slog.Info("taking over playback", "context", uri, "name", src.Name, "queued", queued)
 	if err := c.sol.Activate(ctx); err != nil {
 		return err
 	}
 	if err := c.sol.Play(ctx, uri); err != nil {
 		return err
 	}
-	shuffle := st.Settings.Shuffle
 	if err := c.sol.SetShuffle(ctx, shuffle); err != nil {
 		return err
 	}
 	if err := c.sol.Repeat(ctx); err != nil {
 		return err
 	}
-	if src.URI != c.turn.URI || !c.started {
+	if !c.started || src.URI != c.turn.Src.URI || queued != c.turn.Queued {
 		// The track still on Soloist belongs to the previous turn: don't count it.
-		c.turn = turn{URI: src.URI, lastTrack: c.sol.Snapshot().TrackURI}
+		c.turn = turn{Src: src, Queued: queued, lastTrack: c.sol.Snapshot().TrackURI}
 	}
 	c.started, c.shuffleSet = true, shuffle
 	if !shuffle || strings.HasPrefix(src.URI, "spotify:track:") {
