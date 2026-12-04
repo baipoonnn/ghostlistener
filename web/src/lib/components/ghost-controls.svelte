@@ -3,6 +3,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
+	import QueueList from './queue-list.svelte';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import { app } from '#lib/app.svelte.js';
 	import { countdown } from '#lib/format.js';
@@ -99,11 +100,15 @@
 					<label for="ghost-enabled" class="font-bold">Ghost {settings.enabled ? 'on' : 'off'}</label>
 					<span class="truncate text-sm text-muted-foreground">
 						{settings.enabled ? 'Plays' : 'Would play'}
-						<button
-							type="button"
-							class="font-medium text-foreground underline-offset-4 hover:underline"
-							onclick={() => (app.pickerOpen = true)}>{app.chosen.name}</button
-						>
+						{#if app.queue.length > 1}
+							<span class="font-medium text-foreground">{app.queue.length} things in turns</span>
+						{:else}
+							<button
+								type="button"
+								class="font-medium text-foreground underline-offset-4 hover:underline"
+								onclick={() => (app.pickerOpen = true)}>{app.chosen.name}</button
+							>
+						{/if}
 					</span>
 				</div>
 				<Switch
@@ -113,6 +118,8 @@
 					onCheckedChange={(on) => app.setEnabled(on)}
 				/>
 			</div>
+
+			<QueueList {settings} />
 
 			<div class="flex flex-col gap-2">
 				<h3 id="wait-label" class="text-sm font-bold">Wait before taking over</h3>
