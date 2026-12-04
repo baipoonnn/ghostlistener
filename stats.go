@@ -13,9 +13,11 @@ import (
 )
 
 type DayStat struct {
-	Date   string `json:"date"` // YYYY-MM-DD in the server's time zone
-	AFKMS  int    `json:"afk_ms"`
-	UserMS int    `json:"user_ms"`
+	Date        string `json:"date"` // YYYY-MM-DD in the server's time zone
+	AFKMS       int    `json:"afk_ms"`
+	UserMS      int    `json:"user_ms"`
+	AFKStreams  int    `json:"afk_streams"`
+	UserStreams int    `json:"user_streams"`
 }
 
 type CountItem struct {
@@ -23,16 +25,51 @@ type CountItem struct {
 	Detail   string `json:"detail,omitempty"` // artists, for tracks
 	Plays    int    `json:"plays"`
 	AFKPlays int    `json:"afk_plays"`
+	TotalMS  int    `json:"total_ms"`
+	AFKMS    int    `json:"afk_ms"`
+}
+
+type HourStat struct {
+	Hour    int `json:"hour"` // 0-23 in the server's time zone
+	AFKMS   int `json:"afk_ms"`
+	UserMS  int `json:"user_ms"`
+	Streams int `json:"streams"`
+}
+
+type DeviceStat struct {
+	Name       string `json:"name"`
+	Streams    int    `json:"streams"`
+	AFKStreams int    `json:"afk_streams"`
+	TotalMS    int    `json:"total_ms"`
+	AFKMS      int    `json:"afk_ms"`
+}
+
+type RecentPlay struct {
+	StartedAt  time.Time `json:"started_at"`
+	Name       string    `json:"name"`
+	Artists    string    `json:"artists"`
+	DurationMS int       `json:"duration_ms"`
+	PlayedMS   int       `json:"played_ms"`
+	Device     string    `json:"device"`
+	AFKMS      int       `json:"afk_ms"`
+	AFK        bool      `json:"afk"`
 }
 
 type Stats struct {
-	Days       []DayStat   `json:"days"` // oldest first, one entry per day
-	Streams    int         `json:"streams"`
-	AFKStreams int         `json:"afk_streams"`
-	AFKMS      int         `json:"afk_ms"`
-	UserMS     int         `json:"user_ms"`
-	TopTracks  []CountItem `json:"top_tracks"`
-	TopArtists []CountItem `json:"top_artists"`
+	Days              []DayStat    `json:"days"` // oldest first, one entry per day
+	Streams           int          `json:"streams"`
+	AFKStreams        int          `json:"afk_streams"`
+	AFKMS             int          `json:"afk_ms"`
+	UserMS            int          `json:"user_ms"`
+	UniqueTracks      int          `json:"unique_tracks"`
+	UniqueArtists     int          `json:"unique_artists"`
+	ActiveDays        int          `json:"active_days"`
+	CurrentStreakDays int          `json:"current_streak_days"`
+	TopTracks         []CountItem  `json:"top_tracks"`
+	TopArtists        []CountItem  `json:"top_artists"`
+	Hours             []HourStat   `json:"hours"`
+	Devices           []DeviceStat `json:"devices"`
+	Recent            []RecentPlay `json:"recent"`
 }
 
 // Stats sums the play log over the last `days` days, today included.
@@ -44,14 +81,25 @@ func (s *Store) Stats(days int) (Stats, error) {
 
 func (s *Store) statsAt(now time.Time, days int) (Stats, error) {
 	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).AddDate(0, 0, -(days - 1))
-	out := Stats{Days: make([]DayStat, days)}
+	out := Stats{
+		Days:       make([]DayStat, days),
+		Hours:      make([]HourStat, 24),
+		TopTracks:  []CountItem{},
+		TopArtists: []CountItem{},
+		Devices:    []DeviceStat{},
+		Recent:     []RecentPlay{},
+	}
 	index := map[string]int{}
 	for i := range out.Days {
 		d := start.AddDate(0, 0, i).Format(time.DateOnly)
 		out.Days[i].Date, index[d] = d, i
 	}
+	for h := range out.Hours {
+		out.Hours[h].Hour = h
+	}
 	tracks, artists := map[string]*CountItem{}, map[string]*CountItem{}
-	count := func(m map[string]*CountItem, key, name, detail string, afk bool) {
+	devices := map[string]*DeviceStat{}
+	count := func(m map[string]*CountItem, key, name, detail string, afk bool, playedMS, afkMS int) {
 		c := m[key]
 		if c == nil {
 			c = &CountItem{Name: name, Detail: detail}
@@ -61,6 +109,8 @@ func (s *Store) statsAt(now time.Time, days int) (Stats, error) {
 		if afk {
 			c.AFKPlays++
 		}
+		c.TotalMS += playedMS
+		c.AFKMS += afkMS
 	}
 
 	s.mu.Lock()
@@ -73,34 +123,125 @@ func (s *Store) statsAt(now time.Time, days int) (Stats, error) {
 		return out, err
 	}
 	defer f.Close()
+
+	const maxRecent = 30
+	recentBuf := make([]RecentPlay, 0, maxRecent)
+
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		var p Play
 		if json.Unmarshal(sc.Bytes(), &p) != nil {
 			continue // a torn last line after a crash; skip it
 		}
-		i, ok := index[p.StartedAt.In(now.Location()).Format(time.DateOnly)]
+		local := p.StartedAt.In(now.Location())
+		i, ok := index[local.Format(time.DateOnly)]
 		if !ok {
 			continue
 		}
 		afkMS := min(p.AFKMS, p.PlayedMS)
+		userMS := p.PlayedMS - afkMS
 		out.Days[i].AFKMS += afkMS
-		out.Days[i].UserMS += p.PlayedMS - afkMS
+		out.Days[i].UserMS += userMS
 		out.AFKMS += afkMS
-		out.UserMS += p.PlayedMS - afkMS
+		out.UserMS += userMS
 		out.Streams++
 		if p.AFK {
 			out.AFKStreams++
+			out.Days[i].AFKStreams++
+		} else {
+			out.Days[i].UserStreams++
 		}
-		count(tracks, p.TrackURI, p.Name, p.Artists, p.AFK)
+
+		h := local.Hour()
+		out.Hours[h].AFKMS += afkMS
+		out.Hours[h].UserMS += userMS
+		out.Hours[h].Streams++
+
+		devName := strings.TrimSpace(p.Device)
+		if devName == "" {
+			devName = "Unknown device"
+		}
+		ds := devices[devName]
+		if ds == nil {
+			ds = &DeviceStat{Name: devName}
+			devices[devName] = ds
+		}
+		ds.Streams++
+		if p.AFK {
+			ds.AFKStreams++
+		}
+		ds.TotalMS += p.PlayedMS
+		ds.AFKMS += afkMS
+
+		count(tracks, p.TrackURI, p.Name, p.Artists, p.AFK, p.PlayedMS, afkMS)
 		for _, a := range strings.Split(p.Artists, ", ") {
 			if a != "" {
-				count(artists, a, a, "", p.AFK)
+				count(artists, a, a, "", p.AFK, p.PlayedMS, afkMS)
 			}
 		}
+
+		rp := RecentPlay{
+			StartedAt:  p.StartedAt,
+			Name:       p.Name,
+			Artists:    p.Artists,
+			DurationMS: p.DurationMS,
+			PlayedMS:   p.PlayedMS,
+			Device:     devName,
+			AFKMS:      afkMS,
+			AFK:        p.AFK,
+		}
+		recentBuf = append(recentBuf, rp)
+		if len(recentBuf) > maxRecent {
+			recentBuf = recentBuf[len(recentBuf)-maxRecent:]
+		}
 	}
-	out.TopTracks, out.TopArtists = top(tracks, 10), top(artists, 10)
+
+	out.UniqueTracks = len(tracks)
+	out.UniqueArtists = len(artists)
+	for _, d := range out.Days {
+		if d.AFKMS+d.UserMS > 0 || d.AFKStreams+d.UserStreams > 0 {
+			out.ActiveDays++
+		}
+	}
+	out.CurrentStreakDays = currentStreak(out.Days)
+
+	out.TopTracks, out.TopArtists = top(tracks, 15), top(artists, 15)
+
+	out.Devices = make([]DeviceStat, 0, len(devices))
+	for _, d := range devices {
+		out.Devices = append(out.Devices, *d)
+	}
+	sort.Slice(out.Devices, func(i, j int) bool {
+		if out.Devices[i].TotalMS != out.Devices[j].TotalMS {
+			return out.Devices[i].TotalMS > out.Devices[j].TotalMS
+		}
+		return out.Devices[i].Name < out.Devices[j].Name
+	})
+
+	// Reverse recentBuf so newest plays appear first.
+	for i := len(recentBuf) - 1; i >= 0; i-- {
+		out.Recent = append(out.Recent, recentBuf[i])
+	}
 	return out, sc.Err()
+}
+
+func currentStreak(days []DayStat) int {
+	if len(days) == 0 {
+		return 0
+	}
+	end := len(days) - 1
+	// If nothing has played yet today, allow the streak to count up to yesterday.
+	if days[end].AFKMS+days[end].UserMS == 0 && end > 0 {
+		end--
+	}
+	streak := 0
+	for i := end; i >= 0; i-- {
+		if days[i].AFKMS+days[i].UserMS == 0 {
+			break
+		}
+		streak++
+	}
+	return streak
 }
 
 func top(m map[string]*CountItem, n int) []CountItem {
