@@ -1,0 +1,3 @@
+web/build/
+web/.svelte-kit/
+package-lock.json
