@@ -46,5 +46,6 @@ them. Keep each commit to one change.
 
 ## Releases
 
-Pushing a tag like `v1.2.3` builds and publishes both images to GHCR as
-`:1.2.3` and `:latest`, then creates the GitHub release with generated notes.
+Pushing a tag like `v1.2.3` runs the checks, publishes both images to GHCR as
+`:1.2.3`, `:1.2` and `:latest`, then creates the GitHub release with generated
+notes. A tag like `v1.3.0-rc1` becomes a pre-release and leaves `:latest` alone.
