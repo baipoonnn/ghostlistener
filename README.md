@@ -28,8 +28,7 @@ takes over again after a few minutes.
 
 - 👻 Steps aside as soon as another device plays, and takes over after a grace
   period you choose.
-- 🔀 Plays a playlist, album, artist or Liked Songs, or mixes several sources into
-  one shuffled pool.
+- 🔀 Mixes playlists, albums, artists and Liked Songs into one shuffled pool.
 - 📊 A dashboard with what is playing, a queue, and stats that split your
   listening from ghost's.
 - 🔒 Sign-in with Spotify, limited to your own account.
@@ -43,15 +42,54 @@ You need Linux on x86_64 with Docker, Spotify Premium, and an app on the
 app, add `http://127.0.0.1:8080/callback` as a redirect URI, then note the
 client ID and create a Soloist API key.
 
-1. Download the compose file:
+1. Make a folder and save this in it as `compose.yaml`:
 
-   ```sh
-   mkdir ghostlistener && cd ghostlistener
-   curl -O https://raw.githubusercontent.com/baipoonnn/ghostlistener/main/compose.yaml
+   ```yaml
+   services:
+     ghostlistener:
+       image: ghcr.io/baipoonnn/ghostlistener:latest
+       network_mode: host
+       environment:
+         SPOTIFY_CLIENT_ID: your-spotify-app-client-id
+         GHOST_ALLOWED_USERS: your-spotify-username
+         # Set this when the dashboard is reached through a domain, and register
+         # <GHOST_BASE_URL>/callback in your Spotify app.
+         # GHOST_BASE_URL: https://ghost.example.com
+         GHOST_STATE_DIR: /data
+       volumes:
+         - ghost-data:/data
+         # Log plays in the host's time zone, not UTC.
+         - /etc/localtime:/etc/localtime:ro
+       labels:
+         # Lets WUD install new releases (see Updates).
+         - wud.watch=true
+         - wud.watch.digest=true
+       depends_on:
+         - soloist
+       restart: unless-stopped
+
+     soloist:
+       # Holds no Spotify code. It downloads Soloist from Spotify's CDN on start
+       # and moves to newer builds by itself.
+       image: ghcr.io/baipoonnn/ghostlistener-soloist:latest
+       network_mode: host
+       environment:
+         SOLOIST_DEVICE_NAME: ghostlistener
+       volumes:
+         - soloist-data:/data
+       labels:
+         # Lets WUD install new releases (see Updates).
+         - wud.watch=true
+         - wud.watch.digest=true
+       restart: unless-stopped
+
+   volumes:
+     ghost-data:
+     soloist-data:
    ```
 
-2. In `compose.yaml`, set `SPOTIFY_CLIENT_ID` and set `GHOST_ALLOWED_USERS` to
-   your Spotify user ID (the "Username" on your Spotify account page).
+2. Fill in `SPOTIFY_CLIENT_ID`, and set `GHOST_ALLOWED_USERS` to your Spotify
+   user ID (the "Username" on your Spotify account page).
 3. Store the Soloist API key. The command asks for it:
 
    ```sh
@@ -79,18 +117,22 @@ containers.
 <h2 id="updates"><img src="docs/images/sections/updates.svg" alt="Updates" width="100%"></h2>
 
 Each release publishes new images. To install them automatically, add
-[Watchtower](https://github.com/nicholas-fedor/watchtower) to `compose.yaml`.
-It only updates containers labelled for it, which both ghostlistener services
-are:
+[WUD](https://getwud.app) to `compose.yaml`. With this setup it only watches
+containers labelled `wud.watch=true`, which both ghostlistener services are,
+and recreates them when a new image is out:
 
 ```yaml
-  watchtower:
-    image: nickfedor/watchtower
-    command: --label-enable --cleanup
+  wud:
+    image: getwud/wud
+    environment:
+      WUD_WATCHER_LOCAL_WATCHBYDEFAULT: "false"
+      WUD_TRIGGER_DOCKER_LOCAL_PRUNE: "true"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
 ```
+
+WUD also has a web UI on port 3000 that lists the updates it found.
 
 To update by hand instead, run `docker compose pull && docker compose up -d`.
 With Podman, `systemctl --user enable --now podman-auto-update.timer` does the
