@@ -5,8 +5,8 @@ go 1.26.11
 require (
 	github.com/coder/websocket v1.8.15
 	github.com/devgianlu/go-librespot v0.10.8-0.20261127161928-15c537ae17d4
-	golang.org/x/oauth2 v0.34.0
-	google.golang.org/protobuf v1.36.11
+	golang.org/x/oauth2 v0.38.0
+	google.golang.org/protobuf v1.36.12
 )
 
 require (
