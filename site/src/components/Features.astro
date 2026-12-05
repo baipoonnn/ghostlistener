@@ -175,16 +175,28 @@ const stage = 'mt-auto px-6 pb-6 sm:px-8 sm:pb-8';
 				</div>
 			</article>
 
-			<!-- Updates -->
+			<!-- Live view: the dashboard's now-playing panel and queue, with the screenshot's made-up songs -->
 			<article class={`${tile} md:col-span-2`} data-reveal>
 				<div class="p-6 sm:p-8">
-					<h3 class={title}>Updates itself</h3>
-					<p class={body}>Moves to Spotify's newest Soloist on its own, and the dashboard flags any problem.</p>
+					<h3 class={title}>Watch it live</h3>
+					<p class={body}>The dashboard shows the song ghost is on and what it plays next.</p>
 				</div>
-				<div class={`${stage} flex items-center justify-between`} aria-hidden="true">
-					<span class="font-mono text-sm text-zinc-400">Soloist</span>
-					<span class="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 text-sm font-semibold text-accent-bright">
-						<Check class="size-4" stroke-width={2.4} />Up to date
+				<div class={`${stage} flex flex-col gap-3`} aria-hidden="true">
+					<div class="is-animating flex items-center gap-3">
+						<i class="block size-11 shrink-0 rounded-md bg-linear-to-br from-amber-400 to-orange-600"></i>
+						<span class="min-w-0 flex-1">
+							<span class="block truncate font-bold text-white">Paper Lanterns</span>
+							<span class="block truncate text-sm text-zinc-400">Tidewater Club</span>
+						</span>
+						<span class="eq-bars text-accent-bright"><i></i><i></i><i></i></span>
+					</div>
+					<span class="block h-1 overflow-hidden rounded-full bg-white/10">
+						<span class="np-progress block h-full rounded-full bg-accent"></span>
+					</span>
+					<span class="flex items-center gap-2 text-sm text-zinc-400">
+						<span class="font-semibold text-zinc-300">Next</span>
+						<i class="block size-5 shrink-0 rounded-sm bg-linear-to-br from-sky-400 to-teal-500"></i>
+						<span class="truncate">Night Bus Home · Velvet Arcade</span>
 					</span>
 				</div>
 			</article>

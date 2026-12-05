@@ -576,3 +576,19 @@ html.motion-ready [data-reveal] {
 #handoff-tile[data-state='grace'] [data-row='ghost'] [data-label] {
 	color: #fff;
 }
+
+/* Live view tile: the song's progress bar runs through a made-up track and starts over. */
+.np-progress {
+	transform: scaleX(0.38);
+	transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.np-progress {
+		animation: np-progress 32s linear infinite;
+	}
+}
+@keyframes np-progress {
+	to {
+		transform: scaleX(1);
+	}
+}
