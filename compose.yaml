@@ -1,37 +1,40 @@
-# ghostlistener and Soloist, Spotify's headless player. Linux only: both use
-# the host network, so phones on the LAN find Soloist and ghostlistener reaches
-# Soloist's control socket on 127.0.0.1.
+# ghostlistener and Soloist, Spotify's headless player. Linux on x86_64 only:
+# both use the host network, so phones on the LAN find Soloist and ghostlistener
+# reaches Soloist's control socket on 127.0.0.1.
 services:
-  soloist:
-    # Never published as an image: Spotify doesn't allow redistributing
-    # Soloist, and each build stops working after 89 days. Rebuild monthly:
-    #   docker compose build --pull --no-cache soloist && docker compose up -d
-    build:
-      context: deploy/soloist
-      dockerfile: Containerfile
-    image: ghostlistener-soloist:local
-    network_mode: host
-    environment:
-      SOLOIST_DEVICE_NAME: ${SOLOIST_DEVICE_NAME:-ghostlistener}
-    volumes:
-      - soloist-data:/data
-    restart: unless-stopped
-
   ghostlistener:
     image: ghcr.io/baipoonnn/ghostlistener:latest
-    build: .
     network_mode: host
-    env_file: .env
     environment:
+      SPOTIFY_CLIENT_ID: your-spotify-app-client-id
+      GHOST_ALLOWED_USERS: your-spotify-username
+      # Set this when the dashboard is reached through a domain, and register
+      # <GHOST_BASE_URL>/callback in your Spotify app.
+      # GHOST_BASE_URL: https://ghost.example.com
       GHOST_STATE_DIR: /data
     volumes:
       - ghost-data:/data
       # Log plays in the host's time zone, not UTC.
       - /etc/localtime:/etc/localtime:ro
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     depends_on:
       - soloist
     restart: unless-stopped
 
+  soloist:
+    # Holds no Spotify code. It downloads Soloist from Spotify's CDN on start
+    # and moves to newer builds by itself.
+    image: ghcr.io/baipoonnn/ghostlistener-soloist:latest
+    network_mode: host
+    environment:
+      SOLOIST_DEVICE_NAME: ghostlistener
+    volumes:
+      - soloist-data:/data
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+    restart: unless-stopped
+
 volumes:
-  soloist-data:
   ghost-data:
+  soloist-data:

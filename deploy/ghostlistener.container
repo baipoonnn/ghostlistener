@@ -1,14 +1,13 @@
 # Rootless Podman quadlet: ~/.config/containers/systemd/ghostlistener.container
-# Build the image from a checkout first, and again for each update:
-#   podman build -t localhost/ghostlistener:latest .
-#   systemctl --user restart ghostlistener
 [Unit]
 Description=ghostlistener, plays Spotify while you're away
 Wants=ghost-soloist.service
 After=ghost-soloist.service network-online.target
 
 [Container]
-Image=localhost/ghostlistener:latest
+Image=ghcr.io/baipoonnn/ghostlistener:latest
+# Pulled again by podman-auto-update.timer when a new release is published.
+AutoUpdate=registry
 ContainerName=ghostlistener
 # Host network, because Soloist's control socket listens on the host's 127.0.0.1.
 Network=host
