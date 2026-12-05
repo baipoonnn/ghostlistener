@@ -2,6 +2,12 @@
   <img src="docs/images/banner.svg" alt="ghostlistener" width="640">
 </p>
 
+<h1 align="center">ghostlistener</h1>
+
+<p align="center">
+  Self-hosted headless Spotify Connect controller powered by Spotify Soloist. Runs in Docker or Podman on Linux (x86_64 and arm64).
+</p>
+
 <p align="center">
   <a href="https://github.com/baipoonnn/ghostlistener/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/baipoonnn/ghostlistener?label=release"></a>
   <a href="https://github.com/baipoonnn/ghostlistener/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/baipoonnn/ghostlistener/actions/workflows/ci.yml/badge.svg"></a>
@@ -17,9 +23,16 @@
 
 ![The ghostlistener dashboard, with made-up music](docs/images/screenshot.png)
 
-ghostlistener keeps Spotify playing on a silent player on your server while you
-are away. Press play on your phone or computer and it steps aside. Stop, and it
-takes over again after a few minutes.
+ghostlistener is a self-hosted AFK Spotify player that keeps Spotify playing on
+a silent Spotify Connect device on your Linux server while you are away. Press
+play on your phone or computer and it steps aside. Stop, and it takes over again
+after a grace period so idle time still shows up in your listening history and
+stats.
+
+Under the hood, a small Go service with a web dashboard drives Spotify Soloist
+over its local WebSocket API, with audio routed to a silent PulseAudio null
+sink. Both containers build for Linux `x86_64` and `arm64`, so it runs on a
+home server, mini PC, or 64-bit Raspberry Pi with Docker or rootless Podman.
 
 > [!WARNING]
 > Spotify's terms forbid artificially inflating streams. Running this can get
