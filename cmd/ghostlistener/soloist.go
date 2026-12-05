@@ -59,6 +59,10 @@ func (s *Soloist) Snapshot() SoloistState {
 	return s.state
 }
 
+// soloistWarnAfter is how long Soloist may stay unreachable before the log
+// says what to check.
+const soloistWarnAfter = 30 * time.Second
+
 // Run connects and reads events until ctx ends, reconnecting with backoff.
 func (s *Soloist) Run(ctx context.Context) {
 	base := s.baseBackoff
@@ -66,6 +70,11 @@ func (s *Soloist) Run(ctx context.Context) {
 		base = time.Second
 	}
 	backoff := base
+	// Soloist often starts after ghostlistener (it downloads itself first), so a
+	// refused connection is normal for a while. Log once while waiting, and say
+	// what to check only when it lasts.
+	var downSince time.Time
+	warned := false
 	for ctx.Err() == nil {
 		connected, err := s.session(ctx)
 		s.mu.Lock()
@@ -74,10 +83,19 @@ func (s *Soloist) Run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if connected {
-			backoff = base
+		switch {
+		case connected:
+			backoff, downSince, warned = base, time.Now(), false
+			slog.Warn("soloist connection lost; reconnecting", "err", err)
+		case downSince.IsZero():
+			downSince = time.Now()
+			slog.Info("waiting for soloist", "url", s.url)
+		case !warned && time.Since(downSince) >= soloistWarnAfter:
+			warned = true
+			slog.Warn("can't reach soloist. Check that the soloist container is running "+
+				"(docker compose logs soloist) and that both containers use host networking, "+
+				"or that SOLOIST_WS points to it", "url", s.url, "err", err)
 		}
-		slog.Warn("soloist connection lost", "err", err, "retry_in", backoff)
 		if !sleepCtx(ctx, backoff) {
 			return
 		}
