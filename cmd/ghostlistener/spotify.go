@@ -26,17 +26,84 @@ var errNotLinked = errors.New("no Spotify account linked yet")
 
 // API talks to the Spotify Web API for the linked account.
 type API struct {
-	cfg   Config
-	store *Store
-	http  *http.Client
-	mu    sync.Mutex // one token refresh at a time
+	cfg         Config
+	store       *Store
+	http        *http.Client
+	mu          sync.Mutex    // one token refresh at a time
+	baseBackoff time.Duration // optional test override; defaults to 1s
 
 	// Endpoints Spotify told us to leave alone for a while, until when.
-	waits sync.Map // "GET me/playlists" -> time.Time
+	waitMu sync.Mutex
+	waits  map[string]time.Time // "GET me/playlists" -> time.Time
 }
 
 func newAPI(cfg Config, store *Store) *API {
 	return &API{cfg: cfg, store: store, http: &http.Client{Timeout: 15 * time.Second}}
+}
+
+func (a *API) initialBackoff() time.Duration {
+	if a.baseBackoff > 0 {
+		return a.baseBackoff
+	}
+	return time.Second
+}
+
+func waitKey(method, path string) string {
+	clean := strings.TrimPrefix(strings.SplitN(path, "?", 2)[0], "/")
+	segs := strings.Split(clean, "/")
+	if len(segs) >= 2 {
+		switch segs[0] {
+		case "tracks", "artists", "albums", "playlists":
+			segs[1] = "*"
+		}
+	}
+	return method + " " + strings.Join(segs, "/")
+}
+
+func (a *API) getWait(key string, now time.Time) (time.Time, bool) {
+	a.waitMu.Lock()
+	defer a.waitMu.Unlock()
+	until, ok := a.waits[key]
+	if !ok {
+		return time.Time{}, false
+	}
+	if !now.Before(until) {
+		delete(a.waits, key)
+		return time.Time{}, false
+	}
+	return until, true
+}
+
+func (a *API) setWait(key string, until, now time.Time) {
+	a.waitMu.Lock()
+	defer a.waitMu.Unlock()
+	if a.waits == nil {
+		a.waits = map[string]time.Time{}
+	}
+	for k, u := range a.waits {
+		if !now.Before(u) {
+			delete(a.waits, k)
+		}
+	}
+	const maxWaits = 64
+	if _, exists := a.waits[key]; !exists && len(a.waits) >= maxWaits {
+		var oldestKey string
+		var oldestTime time.Time
+		for k, u := range a.waits {
+			if oldestKey == "" || u.Before(oldestTime) {
+				oldestKey, oldestTime = k, u
+			}
+		}
+		delete(a.waits, oldestKey)
+	}
+	a.waits[key] = until
+}
+
+func formatWait(d time.Duration) string {
+	if d < time.Minute {
+		return max(d.Round(time.Second), time.Second).String()
+	}
+	return d.Round(time.Minute).String()
 }
 
 type tokenResponse struct {
@@ -56,7 +123,10 @@ func (t tokenResponse) token(old Token) Token {
 // postToken calls the accounts service. PKCE needs no client secret.
 func (a *API) postToken(ctx context.Context, form url.Values) (tokenResponse, error) {
 	form.Set("client_id", a.cfg.ClientID)
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return tokenResponse{}, err
+	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := a.http.Do(req)
 	if err != nil {
@@ -80,14 +150,16 @@ func (a *API) exchangeCode(ctx context.Context, code, verifier string) (Token, e
 }
 
 // accessToken returns a valid access token, refreshing it a minute before expiry.
-func (a *API) accessToken(ctx context.Context, force bool) (string, error) {
+// When failedToken is non-empty, it refreshes only if the stored token still matches
+// failedToken, preventing concurrent 401 responses from triggering a refresh storm.
+func (a *API) accessToken(ctx context.Context, failedToken string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	t := a.store.Get().Token
 	if t.Refresh == "" {
 		return "", errNotLinked
 	}
-	if !force && time.Until(t.Expiry) > time.Minute {
+	if time.Until(t.Expiry) > time.Minute && (failedToken == "" || t.Access != failedToken) {
 		return t.Access, nil
 	}
 	tr, err := a.postToken(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {t.Refresh}})
@@ -103,19 +175,22 @@ func (a *API) accessToken(ctx context.Context, force bool) (string, error) {
 // leaves out untouched. A long Retry-After fails at once: Spotify has asked
 // for hours before, and a request held that long ties up the browser too.
 func (a *API) do(ctx context.Context, method, path string, out any) (status int, err error) {
-	key := method + " " + strings.TrimPrefix(strings.SplitN(path, "?", 2)[0], "/")
-	if until, ok := a.waits.Load(key); ok && time.Now().Before(until.(time.Time)) {
+	key := waitKey(method, path)
+	if until, ok := a.getWait(key, time.Now()); ok {
 		// Asking again during a cooldown can only make it longer.
-		return http.StatusTooManyRequests, fmt.Errorf("Spotify is limiting requests; try again in %s", time.Until(until.(time.Time)).Round(time.Minute))
+		return http.StatusTooManyRequests, fmt.Errorf("Spotify is limiting requests; try again in %s", formatWait(time.Until(until)))
 	}
-	backoff := time.Second
+	backoff := a.initialBackoff()
 	refreshed := false
 	for attempt := 0; attempt < 5; attempt++ {
-		tok, err := a.accessToken(ctx, false)
+		tok, err := a.accessToken(ctx, "")
 		if err != nil {
 			return 0, err
 		}
-		req, _ := http.NewRequestWithContext(ctx, method, apiBase+strings.TrimPrefix(path, "/"), nil)
+		req, err := http.NewRequestWithContext(ctx, method, apiBase+strings.TrimPrefix(path, "/"), nil)
+		if err != nil {
+			return 0, err
+		}
 		req.Header.Set("Authorization", "Bearer "+tok)
 		resp, err := a.http.Do(req)
 		if err != nil {
@@ -125,28 +200,35 @@ func (a *API) do(ctx context.Context, method, path string, out any) (status int,
 			backoff *= 2
 			continue
 		}
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 		resp.Body.Close()
+		if readErr != nil {
+			return resp.StatusCode, fmt.Errorf("reading %s %s response: %w", method, path, readErr)
+		}
 
 		switch {
 		case resp.StatusCode == http.StatusUnauthorized && !refreshed:
 			refreshed = true
-			if _, err := a.accessToken(ctx, true); err != nil {
+			if _, err := a.accessToken(ctx, tok); err != nil {
 				return resp.StatusCode, err
 			}
 			continue
 		case resp.StatusCode == http.StatusTooManyRequests:
 			wait := backoff
-			if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
-				wait = time.Duration(s) * time.Second
+			if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
+				if d := time.Duration(s) * time.Second; d > wait {
+					wait = d
+				}
 			}
 			if wait > 10*time.Second {
-				a.waits.Store(key, time.Now().Add(wait))
-				return resp.StatusCode, fmt.Errorf("Spotify is limiting requests; try again in %s", wait.Round(time.Minute))
+				now := time.Now()
+				a.setWait(key, now.Add(wait), now)
+				return resp.StatusCode, fmt.Errorf("Spotify is limiting requests; try again in %s", formatWait(wait))
 			}
 			if !sleepCtx(ctx, wait) {
 				return resp.StatusCode, ctx.Err()
 			}
+			backoff *= 2
 			continue
 		case resp.StatusCode >= 500:
 			if !sleepCtx(ctx, backoff) {
