@@ -30,15 +30,11 @@
 
 	async function logOut() {
 		try {
-			const res = await fetch('/logout', { method: 'POST' });
-			if (!res.ok) {
-				const text = (await res.text().catch(() => '')).trim();
-				const detail = text && !/^</.test(text) ? text.slice(0, 200) : `HTTP ${res.status}`;
-				throw new Error(detail);
-			}
+			await api.logout();
 			location.assign('/');
 		} catch (e) {
-			toast.error("Couldn't log out", { description: e instanceof Error ? e.message : String(e) });
+			if (e instanceof SignedOut) location.assign('/');
+			else toast.error("Couldn't log out", { description: e instanceof Error ? e.message : String(e) });
 		}
 	}
 </script>

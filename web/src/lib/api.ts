@@ -182,8 +182,38 @@ export interface Stats {
 /** Thrown when the session cookie is missing or expired. */
 export class SignedOut extends Error {}
 
+function isAbortError(err: unknown): boolean {
+	return err instanceof DOMException && err.name === 'AbortError';
+}
+
+function httpFallbackError(status: number, statusText: string): string {
+	switch (status) {
+		case 403:
+			return "This request was blocked because the browser origin didn't match this site. Reload ghostlistener from your normal address and try again.";
+		case 429:
+			return 'Too many requests right now. Wait a moment and try again.';
+		case 502:
+		case 503:
+		case 504:
+			return `Your reverse proxy couldn't reach ghostlistener (HTTP ${status}). Check that the ghostlistener container is running and listening on the port your proxy forwards to.`;
+		default:
+			return statusText ? `Server error (${status} ${statusText}). Try again in a moment.` : `Server error (HTTP ${status}). Try again in a moment.`;
+	}
+}
+
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
+	try {
+		return await fetch(path, init);
+	} catch (err) {
+		if (isAbortError(err)) throw err;
+		throw new Error(
+			"Can't reach the ghostlistener server. Check that the container is running and your network or reverse proxy can connect to it."
+		);
+	}
+}
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-	const res = await fetch(path, {
+	const res = await request(path, {
 		...init,
 		headers: init.body ? { 'Content-Type': 'application/json' } : undefined
 	});
@@ -210,12 +240,12 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 				? (body as { error: string }).error
 				: '';
 		const looksHtml = /^<!doctype\s|^<html[\s>]/i.test(trimmed);
-		const textErr = !looksHtml && trimmed ? trimmed.slice(0, 200) : '';
-		const fallback = res.statusText ? `${res.status} ${res.statusText}` : `HTTP ${res.status}`;
-		throw new Error(jsonErr || textErr || fallback);
+		const useFallback = !jsonErr && (looksHtml || res.status === 403 || res.status === 429 || res.status >= 502);
+		const textErr = !looksHtml && !useFallback && trimmed ? trimmed.slice(0, 200) : '';
+		throw new Error(jsonErr || textErr || httpFallbackError(res.status, res.statusText));
 	}
 	if (!parsed || body === null) {
-		throw new Error(`Unexpected response from server (HTTP ${res.status})`);
+		throw new Error(`Received an unexpected response from the server (HTTP ${res.status}). Reload the page and try again.`);
 	}
 	return body as T;
 }
@@ -236,5 +266,16 @@ export const api = {
 	playlist: (id: string, signal?: AbortSignal) =>
 		call<PlaylistPage>(`/api/playlists/${encodeURIComponent(id)}`, { signal }),
 	musicPair: () => call<MusicStatus>('/api/music/pair', { method: 'POST' }),
-	musicUnlink: () => call<MusicStatus>('/api/music', { method: 'DELETE' })
+	musicUnlink: () => call<MusicStatus>('/api/music', { method: 'DELETE' }),
+	logout: async () => {
+		const res = await request('/logout', { method: 'POST' });
+		if (res.status === 401) throw new SignedOut();
+		if (!res.ok) {
+			const trimmed = (await res.text().catch(() => '')).trim();
+			const looksHtml = /^<!doctype\s|^<html[\s>]/i.test(trimmed);
+			const useFallback = looksHtml || res.status === 403 || res.status === 429 || res.status >= 502;
+			const textErr = !looksHtml && !useFallback && trimmed ? trimmed.slice(0, 200) : '';
+			throw new Error(textErr || httpFallbackError(res.status, res.statusText));
+		}
+	}
 };

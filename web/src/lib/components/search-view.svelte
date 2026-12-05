@@ -84,7 +84,7 @@
 
 	{#if app.searchError && r}
 		<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/15 px-4 py-3 text-sm" role="alert">
-			<p class="text-foreground">Search didn't work: {app.searchError}</p>
+			<p class="text-foreground">Couldn't search Spotify. {app.searchError}</p>
 			<Button variant="secondary" size="sm" class="rounded-full" onclick={() => app.setQuery(app.query)}>
 				Try again
 			</Button>
@@ -93,7 +93,7 @@
 
 	{#if app.searchError && !r}
 		<div class="flex flex-col items-start gap-3">
-			<p class="text-muted-foreground">Search didn't work: {app.searchError}</p>
+			<p class="text-muted-foreground">Couldn't search Spotify. {app.searchError}</p>
 			<Button variant="secondary" size="pill" onclick={() => app.setQuery(app.query)}>Try again</Button>
 		</div>
 	{:else if !r}

@@ -49,7 +49,7 @@
 {:else if app.auth === 'loading'}
 	<main class="grid min-h-dvh place-items-center bg-background p-6">
 		{#if app.statusError}
-			<div class="flex w-full max-w-md flex-col items-center gap-4 rounded-lg bg-card px-8 py-10 text-center">
+			<div class="flex w-full max-w-md flex-col items-center gap-4 rounded-lg bg-card px-8 py-10 text-center" role="alert">
 				<img src={logo} alt="" class="size-12" />
 				<h1 class="text-xl font-bold tracking-tight">Can't reach ghostlistener</h1>
 				<p class="text-sm text-muted-foreground">{app.statusError}</p>

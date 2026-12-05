@@ -50,7 +50,7 @@
 					Open Spotify <ExternalLinkIcon />
 				</Button>
 			{:else}
-				<p class="text-destructive">Invalid pairing link received from server.</p>
+				<p class="text-destructive" role="alert">Spotify returned an unexpected pairing link. Click Link again or check the server logs.</p>
 			{/if}
 			<p class="text-sm text-muted-foreground" role="status">Waiting for approval…</p>
 		{:else}
@@ -59,7 +59,7 @@
 				Link the music connection to open playlists, including other people's, and to mix every song in pool
 				mode. It reads through Spotify's own app connection, so it doesn't use up the dashboard's allowance.
 			</p>
-			{#if error || music.error}<p class="text-destructive">{error || music.error}</p>{/if}
+			{#if error || music.error}<p class="text-destructive" role="alert">{error || music.error}</p>{/if}
 			<Button size="sm" class="self-start rounded-full" disabled={busy} onclick={pair}>Link</Button>
 		{/if}
 	</div>

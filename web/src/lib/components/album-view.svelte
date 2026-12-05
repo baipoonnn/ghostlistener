@@ -44,7 +44,7 @@
 	{#if error}
 		<div class="flex flex-col items-start gap-3">
 			<Button variant="secondary" size="pill" onclick={() => (app.page = null)}>Back</Button>
-			<p class="text-muted-foreground">Couldn't open this {label.toLowerCase()}: {error}</p>
+			<p class="text-muted-foreground">Couldn't open this {label.toLowerCase()}. {error}</p>
 			<Button variant="secondary" size="pill" onclick={() => load(id, kind)}>Try again</Button>
 		</div>
 	{:else if !data}

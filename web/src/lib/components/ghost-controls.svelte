@@ -52,13 +52,16 @@
 			case 'player_down':
 				return ours.connected
 					? { title: 'Pair the player', line: 'One time only. It remembers your account after this.' }
-					: { title: 'Player offline', line: "The headless player isn't reachable. It reconnects by itself." };
+					: {
+							title: "Can't reach the player",
+							line: "Soloist isn't answering right now. Ghost reconnects on its own once the player is back."
+						};
 			case 'not_linked':
 				return { title: 'Link your Spotify account', line: 'Sign in so ghost can see what you play.' };
 			default:
 				return {
-					title: "Can't see Spotify",
-					line: "Spotify didn't answer. Ghost changes nothing until it can see again."
+					title: "Can't reach Spotify",
+					line: "Spotify didn't respond. Ghost won't change playback until it can check again."
 				};
 		}
 	});
@@ -137,28 +140,51 @@
 			</div>
 		{:else if app.settingsError}
 			<div class="flex flex-col items-start gap-2">
-				<p class="text-sm text-muted-foreground">Couldn't load your settings: {app.settingsError}</p>
+				<p class="text-sm text-muted-foreground">Couldn't load your settings. {app.settingsError}</p>
 				<Button variant="secondary" size="sm" onclick={() => app.loadSettings()}>Try again</Button>
 			</div>
 		{/if}
 
 		{#if status.mode === 'player_down' && status.soloist.connected}
-			<ol class="flex flex-col gap-3 rounded-lg bg-elevated p-4 text-sm">
-				{#each ['Open Spotify on a phone or computer on the same network.', 'Tap the devices icon at the bottom of Now Playing.'] as step, i (i)}
+			<div class="flex flex-col gap-3 rounded-lg bg-elevated p-4 text-sm">
+				<ol class="flex flex-col gap-3">
+					{#each ['Open Spotify on a phone or computer on the same network.', 'Tap the devices icon at the bottom of Now Playing.'] as step, i (i)}
+						<li class="flex gap-3">
+							<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight font-bold">{i + 1}</span>
+							{step}
+						</li>
+					{/each}
 					<li class="flex gap-3">
-						<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight font-bold">{i + 1}</span>
-						{step}
+						<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight font-bold">3</span>
+						<span>Pick <strong>{status.device_name}</strong>.</span>
 					</li>
-				{/each}
-				<li class="flex gap-3">
-					<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight font-bold">3</span>
-					<span>Pick <strong>{status.device_name}</strong>.</span>
-				</li>
-			</ol>
+				</ol>
+				<p class="text-xs text-muted-foreground">
+					Not seeing it? Make sure your phone and server are on the same network and the soloist container uses host networking.
+				</p>
+			</div>
+		{:else if status.mode === 'player_down'}
+			<div class="flex flex-col gap-2.5 rounded-lg bg-elevated p-4 text-sm">
+				<h3 class="font-bold">If it stays offline, check your setup</h3>
+				<ol class="flex flex-col gap-2.5 text-muted-foreground">
+					{#each [
+						'Make sure the soloist container is running and check its logs. SOLOIST_API_KEY must be set.',
+						'Run both containers with host networking, or point SOLOIST_WS to Soloist\'s WebSocket address.',
+						'Confirm the host is Linux x86_64, since Spotify only publishes Soloist for x86_64.'
+					] as step, i (i)}
+						<li class="flex gap-3">
+							<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight text-foreground font-bold">{i + 1}</span>
+							<span>{step}</span>
+						</li>
+					{/each}
+				</ol>
+			</div>
 		{/if}
 
 		{#if status.last_error && status.mode !== 'player_down'}
-			<p class="text-sm text-destructive">Last attempt failed: {status.last_error}</p>
+			<p class="rounded-lg bg-destructive/15 px-3.5 py-2.5 text-sm text-foreground" role="alert">
+				{status.last_error}
+			</p>
 		{/if}
 	{/if}
 </section>
