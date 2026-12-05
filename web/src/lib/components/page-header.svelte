@@ -52,7 +52,7 @@
 		<button
 			type="button"
 			class="flex h-9 items-center gap-2 rounded-full border border-[#7c7c7c] px-4 text-sm font-bold hover:scale-[1.04] hover:border-foreground {queued
-				? 'border-primary text-primary'
+				? 'border-foreground text-foreground'
 				: ''}"
 			onclick={() => app.enqueue(toSource(item))}
 		>

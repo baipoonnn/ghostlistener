@@ -52,7 +52,7 @@
 			{:else}
 				<p class="text-destructive">Invalid pairing link received from server.</p>
 			{/if}
-			<p class="text-xs text-muted-foreground" role="status">Waiting for approval…</p>
+			<p class="text-sm text-muted-foreground" role="status">Waiting for approval…</p>
 		{:else}
 			<p class="font-bold">See every playlist</p>
 			<p class="text-muted-foreground">

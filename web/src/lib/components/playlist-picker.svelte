@@ -31,13 +31,13 @@
 					>
 						<Cover src={p.image} name={p.name} class="size-10" />
 						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate {app.isContext(p.uri) ? 'text-primary' : ''}">{p.name}</span>
+							<span class="truncate {app.isContext(p.uri) ? 'font-bold' : ''}">{p.name}</span>
 							<span class="truncate text-xs text-muted-foreground">
 								{[p.owner, p.track_count ? pluralize(p.track_count, 'song') : ''].filter(Boolean).join(' · ') ||
 									'Playlist'}
 							</span>
 						</span>
-						{#if app.isContext(p.uri)}<Volume2Icon class="text-primary" aria-label="Ghost plays this" />{/if}
+						{#if app.isContext(p.uri)}<Volume2Icon class="text-primary-text" aria-label="Ghost plays this" />{/if}
 					</Command.Item>
 				{/each}
 			</Command.Group>

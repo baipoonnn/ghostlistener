@@ -99,10 +99,10 @@
 			href={update.url}
 			target="_blank"
 			rel="noreferrer"
-			class="target flex h-12 shrink-0 items-center gap-2 rounded-full bg-elevated px-3 text-sm font-bold text-primary hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-foreground"
+			class="target flex h-12 shrink-0 items-center gap-2 rounded-full bg-elevated px-3 text-sm font-bold text-foreground hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-foreground"
 			title="See what's new in {update.version}"
 		>
-			<CircleArrowUpIcon class="size-5 shrink-0" />
+			<CircleArrowUpIcon class="size-5 shrink-0 text-primary-text" />
 			<span class="sr-only sm:not-sr-only">Update to {update.version}</span>
 			<span class="sr-only">(opens in a new tab)</span>
 		</a>
@@ -117,7 +117,7 @@
 					class="grid size-12 shrink-0 place-items-center rounded-full bg-elevated hover:scale-[1.04]"
 					aria-label="Account"
 				>
-					<span class="grid size-8 place-items-center rounded-full bg-[#ff6437] text-sm font-bold text-black uppercase">
+					<span class="grid size-8 place-items-center rounded-full bg-primary-text text-sm font-bold text-black uppercase">
 						{account.slice(0, 1) || '?'}
 					</span>
 				</button>
@@ -137,7 +137,7 @@
 			<DropdownMenu.Item onclick={logOut}>
 				<LogOutIcon /> Log out
 			</DropdownMenu.Item>
-			<p class="px-2 pb-1.5 text-xs text-muted-foreground">
+			<p class="px-2 pb-1.5 text-sm text-muted-foreground">
 				Logging out signs out every browser. Ghost keeps playing on the server.
 			</p>
 		</DropdownMenu.Content>

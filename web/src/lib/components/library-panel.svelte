@@ -35,7 +35,7 @@
 				{app.playlists ? pluralize(app.playlists.length, 'playlist') : ''}
 			</span>
 		</div>
-		<p class="text-xs text-muted-foreground">Pick what ghost plays while you're away.</p>
+		<p class="text-sm text-muted-foreground">Pick what ghost plays while you're away.</p>
 		<div class="flex items-center gap-1">
 			{#if searching}
 				<label class="flex h-9 flex-1 items-center gap-2 rounded-[4px] bg-highlight px-2">
@@ -112,21 +112,21 @@
 				>
 					<Cover src={p.image} name={p.name} class="size-12" />
 					<span class="flex min-w-0 flex-1 flex-col gap-0.5">
-						<span class="truncate {chosen ? 'text-primary' : ''}">{p.name}</span>
+						<span class="truncate {chosen ? 'font-bold' : ''}">{p.name}</span>
 						<span class="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-							{#if !p.uri}<PinIcon class="size-3.5 shrink-0 rotate-45 text-primary" fill="currentColor" />{/if}
+							{#if !p.uri}<PinIcon class="size-3.5 shrink-0 rotate-45 text-foreground" fill="currentColor" />{/if}
 							<span class="truncate">{subtitle(p)}</span>
 						</span>
 					</span>
 				</button>
 				<span class="absolute right-3 flex items-center">
 					{#if app.playingUri === p.uri}
-						<Volume2Icon class="size-4 shrink-0 text-primary" aria-label="Ghost is playing this" />
+						<Volume2Icon class="size-4 shrink-0 text-primary-text" aria-label="Ghost is playing this" />
 					{:else}
 						<button
 							type="button"
 							class="target grid size-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {queued
-								? 'text-primary md:opacity-100'
+								? 'text-foreground md:opacity-100'
 								: ''}"
 							aria-label={queued ? `${p.name} is in ghost's queue` : `Add ${p.name} to ghost's queue`}
 							onclick={() => app.enqueue(toSource(p))}

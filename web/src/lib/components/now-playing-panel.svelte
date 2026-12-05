@@ -21,7 +21,7 @@
 				{np ? `Now playing · ${np.ghost ? app.chosen.name : np.device}` : 'Now playing'}
 			</h2>
 			{#if np && np.positionMs >= COUNTED_MS}
-				<span class="shrink-0 text-primary" title="Played 30 s: counts as a stream">
+				<span class="shrink-0 text-primary-text" title="Played 30 s: counts as a stream">
 					<CircleCheckIcon class="size-5" />
 					<span class="sr-only">Counts as a stream</span>
 				</span>
@@ -33,7 +33,7 @@
 				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
 					<p class="truncate font-bold tracking-tight" title={np.title}>{np.title}</p>
 					<p class="truncate text-sm text-muted-foreground">{np.artists}</p>
-					<p class="flex items-center gap-1.5 text-xs font-medium {np.ghost ? 'text-primary' : 'text-muted-foreground'}">
+					<p class="flex items-center gap-1.5 text-sm font-medium {np.ghost ? 'text-primary-text' : 'text-muted-foreground'}">
 						{#if np.ghost}<GhostIcon class="size-3.5 shrink-0" />{:else}<SpeakerIcon class="size-3.5 shrink-0" />{/if}
 						<span class="truncate">{np.playing ? 'Playing on' : 'Paused on'} {np.device}</span>
 					</p>
@@ -41,7 +41,7 @@
 			</div>
 			<div class="flex flex-col gap-1">
 				<div
-					class="relative h-1 overflow-hidden rounded-full bg-[#4d4d4d]"
+					class="relative h-1 overflow-hidden rounded-full bg-[#757575]"
 					role="progressbar"
 					aria-label="Track position"
 					aria-valuemin={0}
@@ -70,7 +70,7 @@
 				<p class="truncate text-sm text-muted-foreground">{np.artists}</p>
 			</div>
 			{#if np.positionMs >= COUNTED_MS}
-				<span class="mt-1.5 text-primary" title="Played 30 s: counts as a stream">
+				<span class="mt-1.5 text-primary-text" title="Played 30 s: counts as a stream">
 					<CircleCheckIcon class="size-6" />
 					<span class="sr-only">Counts as a stream</span>
 				</span>
@@ -78,7 +78,7 @@
 		</div>
 		<div class="flex flex-col gap-1">
 			<div
-				class="relative h-1 overflow-hidden rounded-full bg-[#4d4d4d]"
+				class="relative h-1 overflow-hidden rounded-full bg-[#757575]"
 				role="progressbar"
 				aria-label="Track position"
 				aria-valuemin={0}
@@ -91,7 +91,7 @@
 				<span>{trackTime(np.positionMs)}</span><span>{trackTime(np.durationMs)}</span>
 			</div>
 		</div>
-		<p class="flex items-center gap-2 text-sm font-medium {np.ghost ? 'text-primary' : 'text-muted-foreground'}">
+		<p class="flex items-center gap-2 text-sm font-medium {np.ghost ? 'text-primary-text' : 'text-muted-foreground'}">
 			{#if np.ghost}<GhostIcon class="size-4" />{:else}<SpeakerIcon class="size-4" />{/if}
 			{np.playing ? 'Playing on' : 'Paused on'}
 			{np.device}

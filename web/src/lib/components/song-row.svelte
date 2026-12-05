@@ -57,7 +57,7 @@
 	<span class="flex min-w-0 items-center gap-3">
 		{#if cover && index !== undefined}<Cover src={t.image} name={t.name} class="size-10" />{/if}
 		<span class="flex min-w-0 flex-col">
-			<span class="truncate {playing ? 'text-primary' : ''}">{t.name}</span>
+			<span class="truncate {playing ? 'font-bold' : ''}">{t.name}</span>
 			<span class="truncate text-sm text-muted-foreground">{t.detail}</span>
 		</span>
 	</span>
@@ -66,12 +66,12 @@
 	{/if}
 	<span class="relative z-10 flex items-center">
 		{#if playing}
-			<Volume2Icon class="size-4 text-primary" aria-label="Ghost is playing this" />
+			<Volume2Icon class="size-4 text-primary-text" aria-label="Ghost is playing this" />
 		{:else}
 			<button
 				type="button"
 				class="target grid size-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {queued
-					? 'text-primary md:opacity-100'
+					? 'text-foreground md:opacity-100'
 					: ''}"
 				aria-label={queued ? `${t.name} is in ghost's queue` : `Add ${t.name} to ghost's queue`}
 				onclick={() => app.enqueue(toSource(t))}

@@ -35,10 +35,10 @@
 	<span class="flex min-w-0 flex-1 items-center gap-3">
 		<Cover src={src.image} name={src.name} round={kindOf(src.uri) === 'artist'} class="size-10" />
 		<span class="flex min-w-0 flex-1 flex-col">
-			<span class="truncate text-sm {playing ? 'text-primary' : ''}">{src.name}</span>
-			<span class="truncate text-xs text-muted-foreground">{line}</span>
+			<span class="truncate {playing ? 'font-bold' : ''}">{src.name}</span>
+			<span class="truncate text-sm text-muted-foreground">{line}</span>
 		</span>
-		{#if playing}<Volume2Icon class="size-4 shrink-0 text-primary" aria-label="Playing now" />{/if}
+		{#if playing}<Volume2Icon class="size-4 shrink-0 text-primary-text" aria-label="Playing now" />{/if}
 	</span>
 {/snippet}
 
@@ -56,11 +56,11 @@
 
 {#snippet heading(title: string, clear?: string)}
 	<div class="flex items-center justify-between gap-2">
-		<h4 class="truncate text-xs font-bold text-muted-foreground">{title}</h4>
+		<h4 class="min-w-0 text-sm font-bold text-muted-foreground">{title}</h4>
 		{#if clear}
 			<button
 				type="button"
-				class="shrink-0 text-xs font-bold text-muted-foreground hover:text-foreground hover:underline"
+				class="target shrink-0 text-sm font-bold text-muted-foreground hover:text-foreground hover:underline"
 				onclick={() => app.clearQueue()}>{clear}</button
 			>
 		{/if}
@@ -115,7 +115,7 @@
 				</div>
 			{/if}
 		</div>
-		<p class="text-xs text-muted-foreground">
+		<p class="text-sm text-muted-foreground">
 			{#if app.opensPlaylists}
 				Tap or + a playlist, album, artist or song to add it. Ghost shuffles every song in the pool as one list
 				and plays each once before any repeats. An artist adds their top songs.
@@ -129,7 +129,7 @@
 			<button
 				type="button"
 				class="target flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-bold transition-colors {settings.shuffle
-					? 'bg-primary/15 text-primary'
+					? 'bg-foreground text-background'
 					: 'text-muted-foreground hover:text-foreground'}"
 				aria-pressed={settings.shuffle}
 				onclick={() =>
@@ -182,7 +182,7 @@
 					{/each}
 				</ol>
 			{:else}
-				<p class="px-1.5 py-1 text-xs text-muted-foreground">
+				<p class="px-1.5 py-1 text-sm text-muted-foreground">
 					Nothing queued. Add things with + to play them next, once each.
 				</p>
 			{/if}
@@ -196,7 +196,7 @@
 				</div>
 			</div>
 		{/if}
-		<p class="text-xs text-muted-foreground">
+		<p class="text-sm text-muted-foreground">
 			Tap a playlist, album or artist to play from it. The queue stays.
 		</p>
 	{/if}

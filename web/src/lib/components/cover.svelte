@@ -21,7 +21,7 @@
 	class={cn(
 		'relative grid aspect-square shrink-0 place-items-center overflow-hidden bg-highlight text-subdued',
 		round ? 'rounded-full' : 'rounded-[4px]',
-		liked && 'bg-linear-135 from-[#450af5] via-[#8e8ee5] to-[#c4efd9] text-white',
+		liked && 'bg-linear-135 from-[#2e1a52] via-primary to-primary-text text-white',
 		className
 	)}
 >

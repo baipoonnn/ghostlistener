@@ -30,7 +30,7 @@
 		<button
 			type="button"
 			class="pointer-events-auto absolute top-2 right-2 z-10 grid size-9 place-items-center rounded-full bg-black/70 text-foreground transition-opacity hover:scale-105 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {queued
-				? 'text-primary md:opacity-100'
+				? 'text-foreground md:opacity-100'
 				: ''}"
 			aria-label={queued ? `${item.name} is in ghost's queue` : `Add ${item.name} to ghost's queue`}
 			onclick={() => app.enqueue(toSource(item))}
@@ -53,7 +53,7 @@
 		{/if}
 	</span>
 	<span class="flex min-w-0 flex-col">
-		<span class="truncate font-medium {app.isContext(item.uri) || playing ? 'text-primary' : ''}">{item.name}</span>
+		<span class="truncate {app.isContext(item.uri) || playing ? 'font-bold' : 'font-medium'}">{item.name}</span>
 		<span class="line-clamp-2 text-sm text-muted-foreground">{item.detail}</span>
 	</span>
 </li>

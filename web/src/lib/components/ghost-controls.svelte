@@ -98,8 +98,8 @@
 		{:else if settings}
 			<div class="flex items-center justify-between gap-4 rounded-lg bg-black/30 p-4">
 				<div class="flex min-w-0 flex-col">
-					<label for="{uid}-ghost-enabled" class="font-bold">Ghost {settings.enabled ? 'on' : 'off'}</label>
-					<span class="truncate text-sm text-muted-foreground">
+					<label for="{uid}-ghost-enabled" class="target flex items-center font-bold">Ghost {settings.enabled ? 'on' : 'off'}</label>
+					<span class="text-sm text-muted-foreground">
 						Plays after {settings.grace_minutes} min of quiet
 					</span>
 				</div>
@@ -131,7 +131,7 @@
 						<ToggleGroup.Item value={String(m)}>{m} min</ToggleGroup.Item>
 					{/each}
 				</ToggleGroup.Root>
-				<p class="text-xs text-muted-foreground">
+				<p class="text-sm text-muted-foreground">
 					How long your devices stay quiet before ghost starts.
 				</p>
 			</div>
@@ -152,13 +152,13 @@
 				{/each}
 				<li class="flex gap-3">
 					<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight font-bold">3</span>
-					<span>Pick <strong class="text-primary">{status.device_name}</strong>.</span>
+					<span>Pick <strong>{status.device_name}</strong>.</span>
 				</li>
 			</ol>
 		{/if}
 
 		{#if status.last_error && status.mode !== 'player_down'}
-			<p class="text-xs text-destructive">Last attempt failed: {status.last_error}</p>
+			<p class="text-sm text-destructive">Last attempt failed: {status.last_error}</p>
 		{/if}
 	{/if}
 </section>
