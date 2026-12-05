@@ -16,6 +16,20 @@ URL=https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz
 BIN=/data/bin/soloist
 TGZ=/data/bin/soloist.tgz
 
+fail() {
+	printf 'soloist startup error: %s\n' "$1" >&2
+	exit 1
+}
+
+arch=$(uname -m)
+if [ "$arch" != x86_64 ]; then
+	fail "Spotify only publishes Soloist for Linux x86_64 (amd64), not $arch. Run this container on an x86_64 host or enable x86_64 emulation."
+fi
+
+if ! mkdir -p /data/bin 2>/dev/null || [ ! -w /data/bin ]; then
+	fail "Cannot write to /data. The soloist container runs as UID 1000 (sol). Make the mounted folder writable by UID 1000 (chown -R 1000:1000 <folder>), use a named volume, or in rootless Podman set UserNS=keep-id:uid=1000,gid=1000 and add :Z if SELinux is enabled."
+fi
+
 # fetch installs Spotify's latest build. It fails when there is nothing newer.
 fetch() {
 	mkdir -p /data/bin
@@ -40,28 +54,29 @@ fetch() {
 }
 
 # A failed download is fine as long as an older build is there.
-fetch || [ -x "$BIN" ] || { echo "start.sh: could not download Soloist" >&2; exit 1; }
+fetch || [ -x "$BIN" ] || fail "Could not download Soloist from $URL and no cached copy exists in /data/bin. Check that this container has internet access and DNS, and that soloist-builds.spotifycdn.com is reachable."
 
 if [ "$1" = setup-key ]; then
 	exec "$BIN" setup-api-key --data-dir /data
 fi
 
+if [ "$SOLOIST_API_KEY" = "your-soloist-api-key" ]; then
+	fail "SOLOIST_API_KEY is still the example placeholder. Create a Soloist API key in your app at developer.spotify.com and put it in your compose file or environment."
+fi
 if [ -n "$SOLOIST_API_KEY" ]; then
-	printf '%s
-' "$SOLOIST_API_KEY" | "$BIN" setup-api-key --data-dir /data >/dev/null
+	printf '%s\n' "$SOLOIST_API_KEY" | "$BIN" setup-api-key --data-dir /data >/dev/null || fail "Could not save SOLOIST_API_KEY into /data/credentials/api_key. Check that /data is writable and that SOLOIST_API_KEY is valid."
 	unset SOLOIST_API_KEY
 fi
 if [ ! -f /data/credentials/api_key ]; then
-	echo "start.sh: no Soloist API key: set SOLOIST_API_KEY (see the README)" >&2
-	exit 1
+	fail "No Soloist API key is configured. Create one in your app at developer.spotify.com, then set SOLOIST_API_KEY in your Docker or Podman config (or run this image once with setup-key)."
 fi
 
 # A restarted container keeps the old PulseAudio pid file, so clear it first.
 rm -rf /tmp/pulse-* "$HOME"/.config/pulse/*-runtime
-pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit
+pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit || fail "PulseAudio failed to start inside the soloist container. Check the container logs and permissions for /tmp and \$HOME."
 sleep 1
-pactl load-module module-null-sink sink_name=nullsink >/dev/null
-pactl set-default-sink nullsink
+pactl load-module module-null-sink sink_name=nullsink >/dev/null || fail "Could not create PulseAudio's silent audio sink. Check that PulseAudio started cleanly."
+pactl set-default-sink nullsink || fail "Could not select PulseAudio's silent audio sink."
 
 "$BIN" --device-name "${SOLOIST_DEVICE_NAME:-ghostlistener}" --ws 127.0.0.1:3679 --data-dir /data "$@" &
 pid=$!
