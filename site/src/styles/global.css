@@ -451,23 +451,58 @@ html.motion-ready [data-reveal] {
 .content-section h2 {
 	letter-spacing: -0.035em;
 }
+/* The hairlines between tiles are the grid's background showing through a 1px gap.
+   On hover a glow follows the pointer through them; --seam fades it in and out. */
+@property --seam {
+	syntax: '<color>';
+	inherits: false;
+	initial-value: transparent;
+}
 #bento-grid {
 	gap: 1px;
 	overflow: hidden;
 	border: 1px solid #302b34;
 	border-radius: 12px;
-	background: #302b34;
+	background: radial-gradient(240px circle at var(--gx, -400px) var(--gy, -400px), var(--seam), transparent), #302b34;
+	transition: --seam 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 #bento-grid > article {
 	border: 0;
 	border-radius: 0;
 	background: #151419;
+	transition: background-color 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 #bento-grid > article:nth-child(2) {
 	background: var(--color-accent);
 }
-.bento-tile::after {
-	display: none;
+@media (hover: hover) and (pointer: fine) {
+	#bento-grid:hover {
+		--seam: rgb(201 167 255 / 0.95);
+	}
+	#bento-grid > article:not(.bento-accent):hover {
+		background: #1a1820;
+	}
+	.bento-accent::after {
+		background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.3), transparent 65%);
+	}
+}
+/* Totally silent: hovering sends a sound wave down the line that dies before it gets anywhere. */
+@keyframes hush {
+	0% {
+		transform: scaleY(1);
+	}
+	35% {
+		transform: scaleY(calc(3.4 - var(--n) * 0.1));
+	}
+	100% {
+		transform: scaleY(1);
+	}
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.bento-accent:hover .hush-dash {
+		animation: hush 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+		animation-delay: calc(var(--n) * 28ms);
+	}
 }
 .features-section .is-animating .eq-bars i {
 	animation: none;

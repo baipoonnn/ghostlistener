@@ -17,6 +17,9 @@ const ram = [
 	{ name: 'Soloist player', mb: 90 }
 ];
 const max = Math.max(...week.map((d) => d.you + d.ghost));
+const sum = (k: 'you' | 'ghost') => week.reduce((n, d) => n + d[k], 0);
+// Shown until a day is picked, so the label makes sense with or without a mouse.
+const weekLabel = `This week · ${sum('you')}h you, ${sum('ghost')}h ghost`;
 const tile = 'bento-tile relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface';
 const title = 'text-[clamp(1.35rem,2.2vw,1.75rem)] leading-tight font-extrabold text-white';
 const body = 'mt-2 text-[0.9375rem] leading-relaxed text-zinc-400';
@@ -53,7 +56,7 @@ const stage = 'mt-auto px-6 pb-6 sm:px-8 sm:pb-8';
 			</article>
 
 			<!-- Silent -->
-			<article class="group relative flex flex-col overflow-hidden rounded-2xl bg-accent md:col-span-2" data-reveal>
+			<article class="bento-tile bento-accent group relative flex flex-col overflow-hidden rounded-2xl bg-accent md:col-span-2" data-reveal>
 				<div class="p-6 sm:p-8">
 					<h3 class="text-[clamp(1.35rem,2.2vw,1.75rem)] leading-tight font-extrabold text-ink">Totally silent</h3>
 					<p class="mt-2 text-[0.9375rem] leading-relaxed font-medium text-ink/80">
@@ -63,7 +66,7 @@ const stage = 'mt-auto px-6 pb-6 sm:px-8 sm:pb-8';
 				<div class={`${stage} flex items-center gap-3`} aria-hidden="true">
 					<VolumeX class="size-7 shrink-0 text-ink transition-transform duration-300 group-hover:scale-110" stroke-width={2.2} />
 					<span class="flex flex-1 items-center gap-[3px]">
-						{Array.from({ length: 24 }, () => <i class="block h-1 flex-1 rounded-full bg-ink/60" />)}
+						{Array.from({ length: 24 }, (_, n) => <i class="hush-dash block h-1 flex-1 rounded-full bg-ink/60" style={`--n: ${n}`} />)}
 					</span>
 				</div>
 			</article>
@@ -103,7 +106,7 @@ const stage = 'mt-auto px-6 pb-6 sm:px-8 sm:pb-8';
 							<span class="inline-flex items-center gap-1.5"><i class="size-2 rounded-full bg-accent"></i>Ghost</span>
 							<span class="inline-flex items-center gap-1.5"><i class="size-2 rounded-full bg-zinc-300"></i>You</span>
 						</div>
-						<span id="stats-readout" class="text-zinc-300 tabular-nums">Hover a day</span>
+						<span id="stats-readout" class="text-zinc-300 tabular-nums" data-week={weekLabel}>{weekLabel}</span>
 					</div>
 				</div>
 			</article>
@@ -206,16 +209,20 @@ const stage = 'mt-auto px-6 pb-6 sm:px-8 sm:pb-8';
 	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const finePointer = window.matchMedia('(pointer: fine)').matches;
 
-	// Subtle cursor spotlight on desktop bento tiles
-	const bentoTiles = Array.from(document.querySelectorAll<HTMLElement>('.bento-tile'));
-	if (finePointer && !reducedMotion) {
-		for (const card of bentoTiles) {
-			card.addEventListener('pointermove', (e) => {
-				const rect = card.getBoundingClientRect();
-				card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-				card.style.setProperty('--my', `${e.clientY - rect.top}px`);
-			});
-		}
+	// Hover light: a glow inside the tile under the cursor, and the hairlines between tiles
+	// light up around it. Both follow the pointer through CSS variables.
+	const bentoGrid = document.getElementById('bento-grid');
+	if (bentoGrid && finePointer && !reducedMotion) {
+		bentoGrid.addEventListener('pointermove', (e) => {
+			const grid = bentoGrid.getBoundingClientRect();
+			bentoGrid.style.setProperty('--gx', `${e.clientX - grid.left}px`);
+			bentoGrid.style.setProperty('--gy', `${e.clientY - grid.top}px`);
+			const card = (e.target as Element).closest<HTMLElement>('.bento-tile');
+			if (!card) return;
+			const rect = card.getBoundingClientRect();
+			card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+			card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+		});
 	}
 
 	// Stats stacked bar chart: grow on scroll + interactive hover readout
@@ -245,9 +252,18 @@ const stage = 'mt-auto px-6 pb-6 sm:px-8 sm:pb-8';
 		};
 		bar.addEventListener('pointerenter', show);
 		bar.addEventListener('focus', show);
+		// Safari doesn't focus a tapped button, so a tap shows the day too.
+		bar.addEventListener('click', show);
 	}
-	document.getElementById('stats-bars')?.addEventListener('pointerleave', () => {
-		if (statsReadout) statsReadout.textContent = 'Hover a day';
+	const showWeek = () => {
+		if (statsReadout) statsReadout.textContent = statsReadout.dataset.week ?? '';
+	};
+	const statsBarsEl = document.getElementById('stats-bars');
+	statsBarsEl?.addEventListener('pointerleave', (e) => {
+		if (e.pointerType === 'mouse') showWeek();
+	});
+	statsBarsEl?.addEventListener('focusout', (e) => {
+		if (!statsBarsEl.contains(e.relatedTarget as Node | null)) showWeek();
 	});
 
 	// Memory bars fill smoothly when scrolled into view
