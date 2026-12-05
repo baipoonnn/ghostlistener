@@ -144,12 +144,17 @@ func (m *Music) connect(ctx context.Context, c *MusicCreds) error {
 
 // Pair starts linking: Spotify issues a code the user approves on any device.
 // It returns once the code is known; approval is awaited in the background.
-func (m *Music) Pair(userID string) (*PairCode, error) {
+func (m *Music) Pair(reqCtx context.Context, userID string) (*PairCode, error) {
 	m.mu.Lock()
 	if m.cancel != nil {
 		m.cancel()
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	pairCtx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	pairClient := &http.Client{
+		Transport: ctxRoundTripper{ctx: pairCtx, base: m.http.Transport},
+		Timeout:   m.http.Timeout,
+	}
+	pairCtx = context.WithValue(pairCtx, oauth2.HTTPClient, pairClient)
 	m.cancel = cancel
 	m.mu.Unlock()
 
@@ -161,26 +166,43 @@ func (m *Music) Pair(userID string) (*PairCode, error) {
 			DeviceAuthURL: "https://accounts.spotify.com/oauth2/device/authorize",
 		},
 	}
-	da, err := conf.DeviceAuth(ctx)
+	daCtx, daCancel := context.WithCancel(reqCtx)
+	stop := context.AfterFunc(pairCtx, daCancel)
+	// x/oauth2's DeviceAuth uses http.NewRequest without ctx; bind daCtx on the client.
+	daClient := &http.Client{
+		Transport: ctxRoundTripper{ctx: daCtx, base: m.http.Transport},
+		Timeout:   m.http.Timeout,
+	}
+	daCtx = context.WithValue(daCtx, oauth2.HTTPClient, daClient)
+	da, err := conf.DeviceAuth(daCtx)
+	stop()
+	daCancel()
 	if err != nil {
 		cancel()
 		return nil, fmt.Errorf("Spotify did not issue a code: %w", err)
 	}
 	code := &PairCode{URL: cmp.Or(da.VerificationURIComplete, da.VerificationURI), Code: da.UserCode, ExpiresAt: da.Expiry}
 	m.mu.Lock()
+	if pairCtx.Err() != nil {
+		m.mu.Unlock()
+		cancel()
+		return nil, pairCtx.Err()
+	}
 	m.pairing, m.err = code, ""
 	m.mu.Unlock()
 
 	go func() {
 		defer cancel()
-		err := m.finishPair(ctx, conf, da, userID)
+		err := m.finishPair(pairCtx, conf, da, userID)
 		m.mu.Lock()
-		m.pairing = nil
-		m.mu.Unlock()
-		if err != nil && !errors.Is(err, context.Canceled) {
-			slog.Warn("music pairing failed", "err", err)
-			m.setErr(err)
+		if m.pairing == code {
+			m.pairing = nil
+			if err != nil && !errors.Is(err, context.Canceled) && pairCtx.Err() == nil {
+				slog.Warn("music pairing failed", "err", err)
+				m.err = err.Error()
+			}
 		}
+		m.mu.Unlock()
 	}()
 	return code, nil
 }
@@ -214,7 +236,7 @@ func (m *Music) finishPair(ctx context.Context, conf *oauth2.Config, da *oauth2.
 	if err != nil {
 		return err
 	}
-	if err := m.commitLink(creds, sp); err != nil {
+	if err := m.commitLink(ctx, creds, sp); err != nil {
 		return err
 	}
 	slog.Info("music connection linked")
@@ -222,25 +244,30 @@ func (m *Music) finishPair(ctx context.Context, conf *oauth2.Config, da *oauth2.
 }
 
 // commitLink persists creds before exposing sp so readers never see a linked
-// client without stored credentials.
-func (m *Music) commitLink(creds *MusicCreds, sp *spclient.Spclient) error {
+// client without stored credentials, and checks ctx under m.mu so a concurrent
+// Unlink cannot be overwritten.
+func (m *Music) commitLink(ctx context.Context, creds *MusicCreds, sp *spclient.Spclient) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if err := m.store.Update(func(s *State) { s.Music = creds }); err != nil {
 		return err
 	}
-	m.mu.Lock()
 	m.sp, m.username, m.err = sp, creds.Username, ""
-	m.mu.Unlock()
 	return nil
 }
 
 // Unlink forgets the saved login.
 func (m *Music) Unlink() error {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.cancel != nil {
 		m.cancel()
+		m.cancel = nil
 	}
 	m.sp, m.username, m.pairing, m.err = nil, "", nil, ""
-	m.mu.Unlock()
 	return m.store.Update(func(s *State) { s.Music = nil })
 }
 
@@ -282,4 +309,17 @@ func clientToken(c *http.Client, deviceID string) (string, error) {
 		return "", fmt.Errorf("client token: Spotify answered %v", out.ResponseType)
 	}
 	return out.GetGrantedToken().Token, nil
+}
+
+type ctxRoundTripper struct {
+	ctx  context.Context
+	base http.RoundTripper
+}
+
+func (rt ctxRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
+	base := rt.base
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	return base.RoundTrip(r.Clone(rt.ctx))
 }

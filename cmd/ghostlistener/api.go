@@ -504,7 +504,7 @@ func (h *apiHandlers) musicStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *apiHandlers) musicPair(w http.ResponseWriter, r *http.Request) {
-	if _, err := h.music.Pair(h.store.Get().UserID); err != nil {
+	if _, err := h.music.Pair(r.Context(), h.store.Get().UserID); err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
