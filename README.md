@@ -132,7 +132,7 @@ installs new releases automatically.
 | `GHOST_LISTEN` | `127.0.0.1:8080` | Address the dashboard listens on. |
 | `GHOST_POLL_SECONDS` | `20` | How often to ask Spotify what is playing. |
 | `SOLOIST_DEVICE_NAME` | `ghostlistener` | The player's name in Spotify's device list. Set it on both services. |
-| `GHOST_UPDATE_CHECK` | `true` | Ask GitHub once a day whether a newer release is out, and show it on the dashboard. |
+| `GHOST_UPDATE_CHECK` | `true` | While the dashboard is open, check GitHub for a newer release and show it there. |
 
 The optional music connection in the account menu reads playlists the Web API
 won't return, such as other people's. It uses Spotify's private client

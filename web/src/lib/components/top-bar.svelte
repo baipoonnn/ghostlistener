@@ -8,6 +8,7 @@
 	import UnlinkIcon from '@lucide/svelte/icons/unlink';
 	import CircleArrowUpIcon from '@lucide/svelte/icons/circle-arrow-up';
 	import MapIcon from '@lucide/svelte/icons/map';
+	import TagIcon from '@lucide/svelte/icons/tag';
 	import { toast } from 'svelte-sonner';
 	import { app } from '#lib/app.svelte.js';
 	import { api, SignedOut } from '#lib/api.js';
@@ -16,6 +17,10 @@
 	// The server only sends GitHub release links; check again before rendering one.
 	const update = $derived(
 		app.status?.update?.url.startsWith('https://github.com/') ? app.status.update : undefined
+	);
+	const version = $derived(app.status?.version ?? '');
+	const versionUrl = $derived(
+		app.status?.version_url?.startsWith('https://github.com/') ? app.status.version_url : undefined
 	);
 
 	async function unlinkMusic() {
@@ -142,6 +147,23 @@
 			<p class="px-2 pb-1.5 text-sm text-muted-foreground">
 				Logging out signs out every browser. Ghost keeps playing on the server.
 			</p>
+			{#if version}
+				<DropdownMenu.Separator />
+				{#if versionUrl}
+					<DropdownMenu.Item>
+						{#snippet child({ props })}
+							<a {...props} href={versionUrl} target="_blank" rel="noopener noreferrer" class="{props.class} text-muted-foreground">
+								<TagIcon /> ghostlistener {version}
+								<span class="sr-only">release notes (opens in a new tab)</span>
+							</a>
+						{/snippet}
+					</DropdownMenu.Item>
+				{:else}
+					<p class="flex items-center gap-1.5 px-1.5 py-1 text-sm text-muted-foreground">
+						<TagIcon class="size-4" /> ghostlistener {version} build
+					</p>
+				{/if}
+			{/if}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 </header>

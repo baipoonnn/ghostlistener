@@ -40,9 +40,9 @@ func main() {
 	go sol.Run(ctx)
 	go music.Start(ctx)
 	go ctl.run(ctx)
-	upd := newUpdates()
+	var upd *updates // nil: never checks
 	if cfg.UpdateCheck && version != "dev" {
-		go upd.Run(ctx)
+		upd = newUpdates()
 	}
 
 	handler := routes(auth, &apiHandlers{store: store, api: api, ctl: ctl, music: music, updates: upd})
@@ -204,11 +204,13 @@ type Status struct {
 	AccountID        string       `json:"account_id,omitempty"`
 	PollSeconds      int          `json:"poll_seconds"`
 	LastError        string       `json:"last_error,omitempty"`
-	Turn             *TurnStatus  `json:"turn,omitempty"`   // ghost's place in its queue
-	SettingsRev      int64        `json:"settings_rev"`     // changes when settings (or tokens) are saved
-	PlaysRev         int64        `json:"plays_rev"`        // changes when a play is logged
-	Music            MusicStatus  `json:"music"`            // the music connection
-	Update           *Update      `json:"update,omitempty"` // a newer release, if any
+	Turn             *TurnStatus  `json:"turn,omitempty"`        // ghost's place in its queue
+	SettingsRev      int64        `json:"settings_rev"`          // changes when settings (or tokens) are saved
+	PlaysRev         int64        `json:"plays_rev"`             // changes when a play is logged
+	Music            MusicStatus  `json:"music"`                 // the music connection
+	Update           *Update      `json:"update,omitempty"`      // a newer release, if any
+	Version          string       `json:"version"`               // the running build, such as v1.2.3 or dev
+	VersionURL       string       `json:"version_url,omitempty"` // its release notes
 	UpdatedAt        time.Time    `json:"updated_at"`
 }
 
