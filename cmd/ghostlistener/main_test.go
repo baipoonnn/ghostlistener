@@ -45,3 +45,10 @@ func TestRoutes(t *testing.T) {
 		}
 	}
 }
+
+func TestHTTPServerTimeouts(t *testing.T) {
+	srv := newHTTPServer("127.0.0.1:0", nil)
+	if srv.ReadHeaderTimeout <= 0 || srv.ReadTimeout <= 0 || srv.WriteTimeout <= 0 || srv.IdleTimeout <= 0 {
+		t.Fatalf("expected all server timeouts to be positive: %+v", srv)
+	}
+}
