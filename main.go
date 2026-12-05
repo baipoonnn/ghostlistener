@@ -379,17 +379,19 @@ func (c *controller) queueNext(ctx context.Context, set Settings) {
 }
 
 // advanceMix follows a mixed pool: when the queued song starts it becomes the
-// turn and another is queued. If the song starts over instead (the queued one
-// was lost, Soloist repeats a lone song), the next song is played directly.
+// turn and another is queued. If the queue runs dry instead (the queued song
+// was lost), Soloist falls back to its context, the one song the chain was
+// started with, on repeat; then the next song is played directly.
 func (c *controller) advanceMix(ctx context.Context, st State, s *Status, now time.Time) {
 	track, pos := s.Ours.TrackURI, s.Ours.Position(now)
+	dry := track == c.turn.Track || track == s.Ours.ContextURI || c.upNext == nil
 	switch {
 	case c.upNext != nil && track == c.upNext.Track:
 		t := *c.upNext
 		t.Songs, t.lastTrack, t.lastPos = 1, track, pos
 		c.turn = t
 		c.queueNext(ctx, st.Settings)
-	case c.turn.count(track, pos) && (track == c.turn.Track || c.upNext == nil) && c.turn.Songs > 1:
+	case c.turn.count(track, pos) && dry && c.turn.Songs > 1:
 		if err := c.start(ctx, st.UserID, st.Settings, c.next(ctx, st.Settings)); err != nil {
 			s.LastError = "next pool song: " + err.Error()
 		}

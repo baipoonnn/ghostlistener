@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+)
 
 func TestTurnCount(t *testing.T) {
 	var tr turn
@@ -83,5 +87,28 @@ func TestPick(t *testing.T) {
 	s := Settings{Mode: "pool", Pool: pool, Context: Source{URI: "ctx"}}
 	if !present(s, turn{Src: Source{URI: "b"}, Pool: true}) || present(s, turn{Src: Source{URI: "ctx"}}) {
 		t.Error("switching to pool mode should end a classic turn")
+	}
+}
+
+// A mixed pool plays its first song as a one-song context with the rest queued
+// behind it. If a queued song is lost, Soloist falls back to that first song,
+// which is neither the turn's song nor the one waiting: ghost must still move
+// on, not let it repeat forever. A stray queued song plays out as before.
+func TestAdvanceMixQueueRunsDry(t *testing.T) {
+	src := Source{URI: "spotify:playlist:p"}
+	st := State{Settings: Settings{Mode: "pool", Pool: []Source{src}}}
+	for _, tc := range []struct {
+		track     string
+		wantStart bool
+	}{{"A", true}, {"O", false}} {
+		c := &controller{sol: newSoloist(""), music: &Music{}}
+		c.turn = turn{Src: src, Pool: true, Track: "B", Songs: 1, lastTrack: "B", lastPos: 190_000}
+		c.upNext = &turn{Src: src, Pool: true, Track: "D"}
+		s := Status{Ours: SoloistState{TrackURI: tc.track, ContextURI: "A", PositionMS: 1000}}
+		c.advanceMix(context.Background(), st, &s, time.Now())
+		// No Soloist connected, so a start shows up as its error.
+		if started := s.LastError != ""; started != tc.wantStart {
+			t.Errorf("track %s: started = %v (%q), want %v", tc.track, started, s.LastError, tc.wantStart)
+		}
 	}
 }
