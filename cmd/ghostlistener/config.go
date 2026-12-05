@@ -54,6 +54,9 @@ func loadConfig(getenv func(string) string) (Config, error) {
 	}
 	if u, err := url.Parse(c.BaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		errs = append(errs, fmt.Errorf("GHOST_BASE_URL %q must be an http(s) URL", c.BaseURL))
+	} else {
+		u.Scheme = strings.ToLower(u.Scheme)
+		c.BaseURL = strings.TrimRight(u.String(), "/")
 	}
 	secs, err := strconv.Atoi(get("GHOST_POLL_SECONDS", "20"))
 	if err != nil || secs < 5 {

@@ -239,3 +239,21 @@ func TestOAuthRateLimit(t *testing.T) {
 		t.Fatalf("after refill: got %d, want 302", refilledRec.Code)
 	}
 }
+
+func TestAuthSecureCaseInsensitive(t *testing.T) {
+	for _, tc := range []struct {
+		baseURL string
+		want    bool
+	}{
+		{"https://ghost.example.com", true},
+		{"HTTPS://ghost.example.com", true},
+		{"HtTpS://ghost.example.com", true},
+		{"http://127.0.0.1:8080", false},
+		{"HTTP://127.0.0.1:8080", false},
+	} {
+		a := &Auth{cfg: Config{BaseURL: tc.baseURL}}
+		if got := a.secure(); got != tc.want {
+			t.Errorf("secure(%q) = %v, want %v", tc.baseURL, got, tc.want)
+		}
+	}
+}

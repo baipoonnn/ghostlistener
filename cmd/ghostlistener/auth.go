@@ -67,7 +67,9 @@ func randomString(n int) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-func (a *Auth) secure() bool { return strings.HasPrefix(a.cfg.BaseURL, "https://") }
+func (a *Auth) secure() bool {
+	return strings.HasPrefix(strings.ToLower(a.cfg.BaseURL), "https://")
+}
 
 func (a *Auth) setCookie(w http.ResponseWriter, name, value string, ttl time.Duration) {
 	a.setCookiePath(w, name, value, "/", ttl)
