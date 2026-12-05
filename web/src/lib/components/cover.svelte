@@ -13,7 +13,7 @@
 		class: className
 	}: { src?: string; name: string; round?: boolean; class?: string } = $props();
 
-	let failed = $state(false);
+	let failedSrc = $state<string | undefined>();
 	const liked = $derived(name === LIKED_SONGS && !src);
 </script>
 
@@ -25,8 +25,8 @@
 		className
 	)}
 >
-	{#if src && !failed}
-		<img {src} alt="" loading="lazy" class="size-full object-cover" onerror={() => (failed = true)} />
+	{#if src && failedSrc !== src}
+		<img {src} alt="" loading="lazy" class="size-full object-cover" onerror={() => (failedSrc = src)} />
 	{:else if liked}
 		<HeartIcon class="size-[40%]" fill="currentColor" />
 	{:else}
