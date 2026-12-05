@@ -135,6 +135,13 @@
 	</div>
 {/snippet}
 
+{#if app.statsError && stats}
+	<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/15 px-4 py-3 text-sm" role="alert">
+		<p class="text-foreground">Couldn't load your stats: {app.statsError}</p>
+		<Button variant="secondary" size="sm" class="rounded-full" onclick={() => app.loadStats()}>Try again</Button>
+	</div>
+{/if}
+
 {#if app.statsError && !stats}
 	<div class="flex flex-col items-start gap-3">
 		<p class="text-muted-foreground">Couldn't load your stats: {app.statsError}</p>

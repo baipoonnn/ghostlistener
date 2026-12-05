@@ -40,6 +40,7 @@
 				<span class="sr-only">Search Spotify for something ghost should play</span>
 				<input
 					type="search"
+					maxlength={200}
 					placeholder="What should ghost play?"
 					autocomplete="off"
 					spellcheck="false"

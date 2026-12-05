@@ -224,12 +224,15 @@ export const api = {
 	saveSettings: (s: Settings) =>
 		call<Settings>('/api/settings', { method: 'PUT', body: JSON.stringify(s) }),
 	playlists: () => call<Playlist[]>('/api/playlists'),
-	stats: (days: number) => call<Stats>(`/api/stats?days=${days}`),
+	stats: (days: number, signal?: AbortSignal) => call<Stats>(`/api/stats?days=${days}`, { signal }),
 	search: (q: string, signal?: AbortSignal) =>
 		call<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`, { signal }),
-	artist: (id: string) => call<ArtistPage>(`/api/artists/${encodeURIComponent(id)}`),
-	album: (id: string) => call<AlbumPage>(`/api/albums/${encodeURIComponent(id)}`),
-	playlist: (id: string) => call<PlaylistPage>(`/api/playlists/${encodeURIComponent(id)}`),
+	artist: (id: string, signal?: AbortSignal) =>
+		call<ArtistPage>(`/api/artists/${encodeURIComponent(id)}`, { signal }),
+	album: (id: string, signal?: AbortSignal) =>
+		call<AlbumPage>(`/api/albums/${encodeURIComponent(id)}`, { signal }),
+	playlist: (id: string, signal?: AbortSignal) =>
+		call<PlaylistPage>(`/api/playlists/${encodeURIComponent(id)}`, { signal }),
 	musicPair: () => call<MusicStatus>('/api/music/pair', { method: 'POST' }),
 	musicUnlink: () => call<MusicStatus>('/api/music', { method: 'DELETE' })
 };

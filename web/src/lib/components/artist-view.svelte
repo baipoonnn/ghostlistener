@@ -12,20 +12,28 @@
 	let data = $state<ArtistPage | null>(null);
 	let error = $state('');
 	let more = $state(false);
+	let controller: AbortController | undefined;
 
-	async function load(id: string) {
+	async function load(targetId: string) {
+		controller?.abort();
+		const ac = new AbortController();
+		controller = ac;
 		data = null;
 		error = '';
+		more = false;
 		try {
-			const d = await api.artist(id);
-			if (id === app.page?.id) data = d;
+			const d = await api.artist(targetId, ac.signal);
+			if (ac.signal.aborted || targetId !== app.page?.id) return;
+			data = d;
 		} catch (e) {
-			if (e instanceof SignedOut) app.signedOut = true;
+			if (ac.signal.aborted || targetId !== app.page?.id) return;
+			if (e instanceof SignedOut) app.signOut();
 			else error = e instanceof Error ? e.message : String(e);
 		}
 	}
 	$effect(() => {
 		load(id);
+		return () => controller?.abort();
 	});
 </script>
 

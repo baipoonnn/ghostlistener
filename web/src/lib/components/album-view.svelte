@@ -12,24 +12,31 @@
 
 	let data = $state<{ head: SearchItem; tracks: SearchItem[] } | null>(null);
 	let error = $state('');
+	let controller: AbortController | undefined;
 	const label = $derived(kind === 'playlist' ? 'Playlist' : 'Album');
 
-	async function load(id: string) {
+	async function load(targetId: string, targetKind: 'album' | 'playlist') {
+		controller?.abort();
+		const ac = new AbortController();
+		controller = ac;
 		data = null;
 		error = '';
 		try {
 			const d =
-				kind === 'playlist'
-					? await api.playlist(id).then((p) => ({ head: p.playlist, tracks: p.tracks }))
-					: await api.album(id).then((a) => ({ head: a.album, tracks: a.tracks }));
-			if (id === app.page?.id) data = d;
+				targetKind === 'playlist'
+					? await api.playlist(targetId, ac.signal).then((p) => ({ head: p.playlist, tracks: p.tracks }))
+					: await api.album(targetId, ac.signal).then((a) => ({ head: a.album, tracks: a.tracks }));
+			if (ac.signal.aborted || targetId !== app.page?.id || targetKind !== app.page?.kind) return;
+			data = d;
 		} catch (e) {
-			if (e instanceof SignedOut) app.signedOut = true;
+			if (ac.signal.aborted || targetId !== app.page?.id || targetKind !== app.page?.kind) return;
+			if (e instanceof SignedOut) app.signOut();
 			else error = e instanceof Error ? e.message : String(e);
 		}
 	}
 	$effect(() => {
-		load(id);
+		load(id, kind);
+		return () => controller?.abort();
 	});
 </script>
 
@@ -38,7 +45,7 @@
 		<div class="flex flex-col items-start gap-3">
 			<Button variant="secondary" size="pill" onclick={() => (app.page = null)}>Back</Button>
 			<p class="text-muted-foreground">Couldn't open this {label.toLowerCase()}: {error}</p>
-			<Button variant="secondary" size="pill" onclick={() => load(id)}>Try again</Button>
+			<Button variant="secondary" size="pill" onclick={() => load(id, kind)}>Try again</Button>
 		</div>
 	{:else if !data}
 		<Skeleton class="size-48 rounded-[4px]" />

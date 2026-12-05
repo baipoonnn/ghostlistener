@@ -77,6 +77,7 @@ class App {
 	range = $state(30); // stats window in days
 	stats = $state<Stats | null>(null);
 	statsError = $state('');
+	#statsAbort: AbortController | undefined;
 
 	pickerOpen = $state(false);
 
@@ -180,6 +181,7 @@ class App {
 		this.#stopTimers();
 		clearTimeout(this.#searchTimer);
 		this.#searchAbort?.abort();
+		this.#statsAbort?.abort();
 	}
 
 	#guard(e: unknown, set: (msg: string) => void) {
@@ -234,12 +236,18 @@ class App {
 	}
 
 	async loadStats() {
+		if (this.auth === 'out') return;
 		const days = this.range;
+		this.#statsAbort?.abort();
+		const ac = new AbortController();
+		this.#statsAbort = ac;
 		this.statsError = '';
 		try {
-			const s = await api.stats(days);
-			if (days === this.range) this.stats = s;
+			const s = await api.stats(days, ac.signal);
+			if (ac.signal.aborted || days !== this.range) return;
+			this.stats = s;
 		} catch (e) {
+			if (ac.signal.aborted || days !== this.range) return;
 			this.#guard(e, (m) => (this.statsError = m));
 		}
 	}
