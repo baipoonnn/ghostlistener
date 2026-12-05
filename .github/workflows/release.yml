@@ -47,6 +47,8 @@ jobs:
           file: ${{ matrix.file }}
           # Soloist only ships for x86_64, so that is the only platform worth building.
           platforms: linux/amd64
+          # The dashboard compares this with the latest release to offer updates.
+          build-args: VERSION=${{ github.ref_name }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
