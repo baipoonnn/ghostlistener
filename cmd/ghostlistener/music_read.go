@@ -59,11 +59,10 @@ func playlistImage(a *playlist4pb.ListAttributes) string {
 // Library lists the playlists in the user's library, in their order. Folders
 // are flattened.
 func (m *Music) Library(ctx context.Context) ([]PlaylistOption, error) {
-	sp, err := m.client()
+	sp, user, err := m.client()
 	if err != nil {
 		return nil, err
 	}
-	user := m.store.Get().Music.Username
 	var out []PlaylistOption
 	for from := 0; from < 5000; {
 		page, err := list(ctx, sp, "/playlist/v2/user/"+url.PathEscape(user)+"/rootlist", from, 500)
@@ -96,7 +95,7 @@ func (m *Music) Library(ctx context.Context) ([]PlaylistOption, error) {
 
 // Playlist returns a playlist's header and the URIs of its songs.
 func (m *Music) Playlist(ctx context.Context, id string) (PlaylistOption, []string, error) {
-	sp, err := m.client()
+	sp, _, err := m.client()
 	if err != nil {
 		return PlaylistOption{}, nil, err
 	}
@@ -127,11 +126,10 @@ func (m *Music) Playlist(ctx context.Context, id string) (PlaylistOption, []stri
 
 // LikedSongs returns the URIs of the user's Liked Songs.
 func (m *Music) LikedSongs(ctx context.Context) ([]string, error) {
-	sp, err := m.client()
+	sp, user, err := m.client()
 	if err != nil {
 		return nil, err
 	}
-	user := m.store.Get().Music.Username
 	var uris []string
 	token := ""
 	for range 50 {
@@ -195,7 +193,7 @@ func (m *Music) Tracks(ctx context.Context, uri string) ([]string, error) {
 }
 
 func (m *Music) extended(ctx context.Context, uri string, kind extmetadatapb.ExtensionKind, out proto.Message) error {
-	sp, err := m.client()
+	sp, _, err := m.client()
 	if err != nil {
 		return err
 	}
@@ -218,7 +216,7 @@ func (m *Music) extended(ctx context.Context, uri string, kind extmetadatapb.Ext
 // Songs returns name, artists, album and cover for each track URI, in order,
 // reading what it doesn't know yet in batches.
 func (m *Music) Songs(ctx context.Context, uris []string) ([]SearchItem, error) {
-	sp, err := m.client()
+	sp, _, err := m.client()
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +304,7 @@ func (m *Music) OwnerName(ctx context.Context, username string) string {
 	if ok {
 		return name.Name
 	}
-	sp, err := m.client()
+	sp, _, err := m.client()
 	if err != nil {
 		return ""
 	}
@@ -353,7 +351,7 @@ func (m *Music) Cover(ctx context.Context, uri string) string {
 	if ok {
 		return c.Image
 	}
-	sp, err := m.client()
+	sp, _, err := m.client()
 	if err != nil {
 		return ""
 	}

@@ -59,11 +59,12 @@ type Music struct {
 	http  *http.Client
 	log   librespot.Logger
 
-	mu      sync.Mutex
-	sp      *spclient.Spclient
-	pairing *PairCode
-	cancel  context.CancelFunc // stops a pairing in progress
-	err     string
+	mu       sync.Mutex
+	sp       *spclient.Spclient
+	username string
+	pairing  *PairCode
+	cancel   context.CancelFunc // stops a pairing in progress
+	err      string
 
 	metaMu sync.Mutex
 	meta   map[string]SearchItem // Unbounded track cache, a few MB per 10k songs; add LRU if it grows
@@ -81,13 +82,13 @@ func (m *Music) Status() MusicStatus {
 	return MusicStatus{Linked: m.sp != nil, Pairing: m.pairing, Error: m.err}
 }
 
-func (m *Music) client() (*spclient.Spclient, error) {
+func (m *Music) client() (*spclient.Spclient, string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.sp == nil {
-		return nil, errMusicNotLinked
+		return nil, "", errMusicNotLinked
 	}
-	return m.sp, nil
+	return m.sp, m.username, nil
 }
 
 func (m *Music) setErr(err error) {
@@ -111,28 +112,32 @@ func (m *Music) Start(ctx context.Context) {
 	}
 }
 
-// connect signs in with a reusable login through login5, which needs no
+// dial signs in with a reusable login through login5, which needs no
 // accesspoint connection, and opens the client the reads go through.
-func (m *Music) connect(ctx context.Context, c *MusicCreds) error {
+func (m *Music) dial(ctx context.Context, c *MusicCreds) (*spclient.Spclient, error) {
 	token, err := clientToken(m.http, c.DeviceID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	l5 := login5.NewLogin5(m.log, m.http, c.DeviceID, token)
 	if err := l5.Login(ctx, &credentialspb.StoredCredential{Username: c.Username, Data: c.Data}); err != nil {
-		return fmt.Errorf("signing in: %w", err)
+		return nil, fmt.Errorf("signing in: %w", err)
 	}
 	res := apresolve.NewApResolver(m.log, m.http, apresolve.AccesspointPorts(nil, true))
 	addr, err := res.GetSpclient(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	sp, err := spclient.NewSpclient(ctx, m.log, m.http, addr, l5.AccessToken(), c.DeviceID, token)
+	return spclient.NewSpclient(ctx, m.log, m.http, addr, l5.AccessToken(), c.DeviceID, token)
+}
+
+func (m *Music) connect(ctx context.Context, c *MusicCreds) error {
+	sp, err := m.dial(ctx, c)
 	if err != nil {
 		return err
 	}
 	m.mu.Lock()
-	m.sp, m.err = sp, ""
+	m.sp, m.username, m.err = sp, c.Username, ""
 	m.mu.Unlock()
 	return nil
 }
@@ -205,11 +210,27 @@ func (m *Music) finishPair(ctx context.Context, conf *oauth2.Config, da *oauth2.
 		return fmt.Errorf("that code was approved by Spotify account %q, but ghost is linked to %q", acc.Username(), userID)
 	}
 	creds := &MusicCreds{Username: acc.Username(), Data: acc.StoredCredentials(), DeviceID: deviceID}
-	if err := m.connect(ctx, creds); err != nil {
+	sp, err := m.dial(ctx, creds)
+	if err != nil {
+		return err
+	}
+	if err := m.commitLink(creds, sp); err != nil {
 		return err
 	}
 	slog.Info("music connection linked")
-	return m.store.Update(func(s *State) { s.Music = creds })
+	return nil
+}
+
+// commitLink persists creds before exposing sp so readers never see a linked
+// client without stored credentials.
+func (m *Music) commitLink(creds *MusicCreds, sp *spclient.Spclient) error {
+	if err := m.store.Update(func(s *State) { s.Music = creds }); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.sp, m.username, m.err = sp, creds.Username, ""
+	m.mu.Unlock()
+	return nil
 }
 
 // Unlink forgets the saved login.
@@ -218,7 +239,7 @@ func (m *Music) Unlink() error {
 	if m.cancel != nil {
 		m.cancel()
 	}
-	m.sp, m.pairing, m.err = nil, nil, ""
+	m.sp, m.username, m.pairing, m.err = nil, "", nil, ""
 	m.mu.Unlock()
 	return m.store.Update(func(s *State) { s.Music = nil })
 }
