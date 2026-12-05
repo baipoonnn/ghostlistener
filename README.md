@@ -30,10 +30,10 @@ the Go binary, so build it first:
 ```sh
 npm --prefix web ci
 npm --prefix web run build
-go build -o bin/ghostlistener .
+go build -o bin/ghostlistener ./cmd/ghostlistener
 ```
 
-`go build` and `go test` fail with `pattern all:web/build: no matching files`
+`go build` and `go test` fail with `pattern all:build: no matching files`
 until the dashboard has been built once. For UI work, run the Go server and
 `npm --prefix web run dev`; the dev server forwards `/api` and sign-in to Go
 on port 8080.
