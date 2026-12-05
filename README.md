@@ -31,7 +31,7 @@ takes over again after a few minutes.
   period you choose.
 - 🔀 Mixes playlists, albums, artists and Liked Songs into one shuffled pool.
 - 📊 A dashboard with what is playing, a queue, and stats that split your
-  listening from ghost's.
+  listening from ghost's. A short tour explains it on your first visit.
 - 🔒 Sign-in with Spotify, limited to your own account.
 - 🔄 Runs as two small containers. Soloist moves to Spotify's newest build on
   its own.
