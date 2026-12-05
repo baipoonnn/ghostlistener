@@ -43,6 +43,16 @@ export function trackTime(ms: number): string {
 	return countdown(totalSeconds);
 }
 
+/** Hours and minutes in the narrowest form, such as "94h 59m", so a stat tile doesn't wrap. */
+export function listenedNarrow(ms: number): string {
+	const minutes = Math.round(Math.max(0, ms) / 60_000);
+	const parts = { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+	if (hasDurationFormat) {
+		return new Intl.DurationFormat(undefined, { style: 'narrow' }).format(parts) || '0m';
+	}
+	return parts.hours ? `${parts.hours}h ${parts.minutes}m` : `${parts.minutes}m`;
+}
+
 /** Formats listening time in a compact, readable form such as "12 hr, 5 min" or "45 sec". */
 export function listened(ms: number): string {
 	if (ms <= 0) return '0 min';

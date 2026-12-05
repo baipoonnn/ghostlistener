@@ -11,7 +11,7 @@
 	import { BarChart } from 'layerchart';
 	import Cover from './cover.svelte';
 	import { app } from '#lib/app.svelte.js';
-	import { formatNumber, formatShortDay, listened, pluralize, timeAgo } from '#lib/format.js';
+	import { formatNumber, formatShortDay, listened, listenedNarrow, pluralize, timeAgo } from '#lib/format.js';
 	import type { CountItem } from '#lib/api.js';
 
 	$effect(() => {
@@ -69,7 +69,7 @@
 		{#if key && canMore}
 			<Button
 				variant="link"
-				class="h-auto p-0 font-bold text-muted-foreground hover:text-foreground"
+				class="target h-auto p-0 font-bold text-muted-foreground hover:text-foreground"
 				onclick={() => (more[key] = !more[key])}
 			>
 				{more[key] ? 'Show less' : 'Show all'}
@@ -120,13 +120,13 @@
 						<span class="truncate text-sm text-muted-foreground">{t.detail}</span>
 					</span>
 				</span>
-				<span role="cell" class="flex items-center justify-end gap-1.5 text-sm text-muted-foreground tabular-nums">
+				<span role="cell" class="flex flex-col items-end text-sm text-muted-foreground tabular-nums">
+					{formatNumber(t.plays)}
 					{#if t.afk_plays}
-						<span class="flex items-center gap-0.5 text-primary" title="{t.afk_plays} by ghost">
-							<GhostIcon class="size-3.5" />{t.afk_plays}
+						<span class="flex items-center gap-1 text-xs text-primary-text">
+							<GhostIcon class="size-3.5" aria-hidden="true" />{formatNumber(t.afk_plays)}<span class="sr-only">by ghost</span>
 						</span>
 					{/if}
-					{formatNumber(t.plays)}
 				</span>
 				<span role="cell" class="hidden text-right text-sm text-muted-foreground tabular-nums sm:block">
 					{listened(t.total_ms)}
@@ -168,10 +168,10 @@
 			{@render ranges()}
 		</div>
 		<dl class="grid grid-cols-2 gap-2 lg:grid-cols-4">
-			{#each [{ k: 'Plays', v: formatNumber(stats.streams), accent: false }, { k: 'By ghost', v: listened(stats.afk_ms), accent: true }, { k: 'By you', v: listened(stats.user_ms), accent: false }, { k: 'Day streak', v: pluralize(stats.current_streak_days, 'day'), accent: false }] as tile (tile.k)}
+			{#each [{ k: 'Plays', v: formatNumber(stats.streams), accent: false }, { k: 'By ghost', v: listenedNarrow(stats.afk_ms), accent: true }, { k: 'By you', v: listenedNarrow(stats.user_ms), accent: false }, { k: 'Day streak', v: pluralize(stats.current_streak_days, 'day'), accent: false }] as tile (tile.k)}
 				<div class="flex flex-col gap-1 rounded-lg bg-white/7 p-4">
 					<dt class="text-sm text-muted-foreground">{tile.k}</dt>
-					<dd class="text-2xl font-bold tracking-tight tabular-nums {tile.accent ? 'text-primary' : ''}">{tile.v}</dd>
+					<dd class="text-2xl font-bold tracking-tight tabular-nums {tile.accent ? 'text-primary-text' : ''}">{tile.v}</dd>
 				</div>
 			{/each}
 		</dl>
@@ -274,7 +274,7 @@
 							<span class="truncate">{r.name}</span>
 							<span class="truncate text-sm text-muted-foreground">{r.artists}</span>
 						</span>
-						<span class="hidden min-w-0 items-center gap-1.5 text-sm sm:flex {r.afk ? 'text-primary' : 'text-muted-foreground'}">
+						<span class="hidden min-w-0 items-center gap-1.5 text-sm sm:flex {r.afk ? 'text-primary-text' : 'text-muted-foreground'}">
 							{#if r.afk}<GhostIcon class="size-4 shrink-0" />{:else}<SpeakerIcon class="size-4 shrink-0" />{/if}
 							<span class="truncate">{r.device}</span>
 						</span>
