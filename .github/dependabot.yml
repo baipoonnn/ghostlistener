@@ -12,7 +12,7 @@ updates:
         patterns: ['*']
 
   - package-ecosystem: npm
-    directories: ['/', '/web']
+    directories: ['/', '/web', '/site']
     schedule:
       interval: weekly
     commit-message:
