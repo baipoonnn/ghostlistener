@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRoutes(t *testing.T) {
@@ -101,5 +104,34 @@ func TestSecurityHeadersMiddleware(t *testing.T) {
 	hHTTPS.ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
 	if got := rec.Header().Get("Strict-Transport-Security"); !strings.Contains(got, "max-age=") {
 		t.Errorf("HTTPS HSTS = %q, want max-age=...", got)
+	}
+}
+
+func TestControllerTickSkipsRemovedAllowedUser(t *testing.T) {
+	store, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Update(func(s *State) {
+		s.UserID = "alice"
+		s.Token = Token{Access: "a", Refresh: "r", Expiry: time.Now().Add(time.Hour)}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{ClientID: "cid", BaseURL: "http://127.0.0.1:8080", AllowedUsers: []string{"bob"}, Poll: 10 * time.Second}
+	api := newAPI(cfg, store)
+	apiCalls := 0
+	api.http = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		apiCalls++
+		return nil, fmt.Errorf("unexpected Spotify call: %s", r.URL)
+	})}
+	ctl := &controller{cfg: cfg, store: store, api: api, sol: newSoloist("ws://127.0.0.1:3679")}
+	ctl.tick(context.Background())
+
+	if apiCalls != 0 {
+		t.Fatalf("tick made %d Spotify API calls for removed user", apiCalls)
+	}
+	if st := ctl.Status(); st.Mode != ModeNotLinked || st.AccountID != "" {
+		t.Fatalf("status = (mode=%q, account=%q), want (%q, %q)", st.Mode, st.AccountID, ModeNotLinked, "")
 	}
 }

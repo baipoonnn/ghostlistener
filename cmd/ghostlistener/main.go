@@ -201,8 +201,9 @@ func (c *controller) tick(ctx context.Context) {
 		c.status = s
 		c.mu.Unlock()
 	}()
-	if st.Token.Refresh == "" {
+	if st.Token.Refresh == "" || !slices.Contains(c.cfg.AllowedUsers, st.UserID) {
 		s.Mode = ModeNotLinked
+		s.AccountID = ""
 		return
 	}
 

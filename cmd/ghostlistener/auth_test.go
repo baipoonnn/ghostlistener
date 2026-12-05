@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/base64"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -255,5 +256,75 @@ func TestAuthSecureCaseInsensitive(t *testing.T) {
 		if got := a.secure(); got != tc.want {
 			t.Errorf("secure(%q) = %v, want %v", tc.baseURL, got, tc.want)
 		}
+	}
+}
+
+func TestCallbackRelinkAndLinkedOtherNoWrite(t *testing.T) {
+	store, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Update(func(s *State) {
+		s.UserID = "alice"
+		s.Token = Token{Access: "old-a", Refresh: "old-r"}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stubTransport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		var body string
+		switch r.URL.String() {
+		case tokenURL:
+			body = `{"access_token":"bob-access","refresh_token":"bob-refresh","expires_in":3600}`
+		case apiBase + "me":
+			body = `{"id":"bob","display_name":"Bob"}`
+		default:
+			return nil, fmt.Errorf("unexpected url %s", r.URL)
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(body)),
+		}, nil
+	})
+
+	runCallback := func(a *Auth) *httptest.ResponseRecorder {
+		loginRec := httptest.NewRecorder()
+		a.login(loginRec, httptest.NewRequest("GET", "/login", nil))
+		c := loginRec.Result().Cookies()[0]
+		cbReq := httptest.NewRequest("GET", "/callback?state="+c.Value+"&code=authcode", nil)
+		cbReq.Header.Set("Cookie", c.Name+"="+c.Value)
+		cbRec := httptest.NewRecorder()
+		a.callback(cbRec, cbReq)
+		return cbRec
+	}
+
+	// Case 1: alice is still allowed -> bob gets 403 and store.Update is NOT called.
+	cfgBoth := Config{ClientID: "cid", BaseURL: "http://127.0.0.1:8080", AllowedUsers: []string{"alice", "bob"}}
+	apiBoth := newAPI(cfgBoth, store)
+	apiBoth.http = &http.Client{Transport: stubTransport}
+	aBoth := &Auth{cfg: cfgBoth, store: store, api: apiBoth}
+	revBefore, _ := store.Revs()
+	rec := runCallback(aBoth)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("bob while alice allowed: got %d, want 403", rec.Code)
+	}
+	if revAfter, _ := store.Revs(); revAfter != revBefore {
+		t.Fatalf("linkedOther rejection called store.Update: rev %d -> %d", revBefore, revAfter)
+	}
+	if got := store.Get().UserID; got != "alice" {
+		t.Fatalf("stored UserID changed to %q", got)
+	}
+
+	// Case 2: alice removed from AllowedUsers -> bob can re-link.
+	cfgBob := Config{ClientID: "cid", BaseURL: "http://127.0.0.1:8080", AllowedUsers: []string{"bob"}}
+	apiBob := newAPI(cfgBob, store)
+	apiBob.http = &http.Client{Transport: stubTransport}
+	aBob := &Auth{cfg: cfgBob, store: store, api: apiBob}
+	rec = runCallback(aBob)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("bob relink after alice removed: got %d, want 302 (%s)", rec.Code, rec.Body.String())
+	}
+	if st := store.Get(); st.UserID != "bob" || st.Token.Refresh != "bob-refresh" {
+		t.Fatalf("relink did not update state: user=%q refresh=%q", st.UserID, st.Token.Refresh)
 	}
 }

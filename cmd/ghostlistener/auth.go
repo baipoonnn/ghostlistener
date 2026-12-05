@@ -259,10 +259,16 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// One linked account; the first allowed user to sign in owns
-	// playback and is the only one let in. Phase 4 keys state by user.
+	// playback and is the only one let in. If the previously linked user was
+	// removed from GHOST_ALLOWED_USERS, let an allowed user take over.
+	if cur := a.store.Get().UserID; cur != "" && cur != me.ID && slices.Contains(a.cfg.AllowedUsers, cur) {
+		slog.Warn("sign-in refused: another account is linked", "user", me.ID)
+		http.Error(w, "This ghostlistener is linked to another Spotify account.", http.StatusForbidden)
+		return
+	}
 	linkedOther := false
 	err = a.store.Update(func(s *State) {
-		if linkedOther = s.UserID != "" && s.UserID != me.ID; !linkedOther {
+		if linkedOther = s.UserID != "" && s.UserID != me.ID && slices.Contains(a.cfg.AllowedUsers, s.UserID); !linkedOther {
 			s.UserID, s.Token = me.ID, tok
 		}
 	})
