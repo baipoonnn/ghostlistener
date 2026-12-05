@@ -67,3 +67,21 @@ func TestUIHandlerCSPIncludesBootstrapHash(t *testing.T) {
 		t.Errorf("UI CSP should not use script unsafe-inline: %q", csp)
 	}
 }
+
+func TestUIHandlerDirectoriesFallBackToIndex(t *testing.T) {
+	h := uiHandler()
+	for _, p := range []string{"/_app/", "/_app", "/_app/immutable/", "/_app/immutable/chunks/"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("GET %s: got status %d, want 200", p, rec.Code)
+		}
+		body := strings.ToLower(rec.Body.String())
+		if !strings.Contains(body, "<!doctype html>") {
+			t.Errorf("GET %s: expected index.html fallback, got %q", p, body[:min(80, len(body))])
+		}
+		if strings.Contains(body, "<pre>") {
+			t.Errorf("GET %s: returned HTML directory listing instead of index.html", p)
+		}
+	}
+}

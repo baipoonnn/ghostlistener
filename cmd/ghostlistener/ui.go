@@ -78,7 +78,7 @@ func uiHandler() http.Handler {
 		if name == "" || name == "." {
 			name = "index.html"
 		}
-		if _, err := fs.Stat(files, name); err != nil {
+		if info, err := fs.Stat(files, name); err != nil || info.IsDir() {
 			h.Set("Cache-Control", "no-cache")
 			http.ServeFileFS(w, r, files, "index.html")
 			return
