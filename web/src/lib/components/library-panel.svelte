@@ -103,9 +103,9 @@
 			<li class="group relative flex items-center">
 				<button
 					type="button"
-					class="flex w-full items-center gap-3 rounded-md p-2 pr-12 text-left hover:bg-highlight focus-visible:bg-highlight focus-visible:outline-2 {chosen
-						? 'bg-highlight/60'
-						: ''}"
+					class="flex w-full items-center gap-3 rounded-md p-2 pr-12 text-left focus-visible:outline-2 {chosen
+						? 'bg-primary/16 hover:bg-primary/24 focus-visible:bg-primary/24'
+						: 'hover:bg-highlight focus-visible:bg-highlight'}"
 					aria-current={chosen ? 'true' : undefined}
 					aria-label={p.uri && app.opensPlaylists ? `Open ${p.name}` : `Play ${p.name} with ghost`}
 					onclick={() => (p.uri && app.opensPlaylists ? app.open('playlist', p.uri) : app.play(toSource(p)))}
