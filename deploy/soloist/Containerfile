@@ -7,6 +7,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends pulseaudio puls
  && rm -rf /var/lib/apt/lists/* && useradd -m -u 1000 sol
 RUN curl --fail --location -o /tmp/s.tgz https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz \
  && tar -xzf /tmp/s.tgz -C /tmp && install -m 755 /tmp/soloist /usr/local/bin/soloist && rm -rf /tmp/*
+# Owned by sol so a fresh named volume mounted here is writable.
+RUN mkdir /data && chown sol:sol /data
 COPY start.sh /start.sh
 USER sol
 CMD ["sh", "/start.sh"]

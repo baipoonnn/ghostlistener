@@ -1,0 +1,35 @@
+# ghostlistener and Soloist, Spotify's headless player. Linux only: both use
+# the host network, so phones on the LAN find Soloist and ghostlistener reaches
+# Soloist's control socket on 127.0.0.1.
+services:
+  soloist:
+    # Never published as an image: Spotify doesn't allow redistributing
+    # Soloist, and each build stops working after 89 days. Rebuild monthly:
+    #   docker compose build --pull --no-cache soloist && docker compose up -d
+    build:
+      context: deploy/soloist
+      dockerfile: Containerfile
+    image: ghostlistener-soloist:local
+    network_mode: host
+    environment:
+      SOLOIST_DEVICE_NAME: ${SOLOIST_DEVICE_NAME:-ghostlistener}
+    volumes:
+      - soloist-data:/data
+    restart: unless-stopped
+
+  ghostlistener:
+    image: ghcr.io/baipoonnn/ghostlistener:latest
+    build: .
+    network_mode: host
+    env_file: .env
+    environment:
+      GHOST_STATE_DIR: /data
+    volumes:
+      - ghost-data:/data
+    depends_on:
+      - soloist
+    restart: unless-stopped
+
+volumes:
+  soloist-data:
+  ghost-data:
