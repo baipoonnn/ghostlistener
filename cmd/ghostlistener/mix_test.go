@@ -119,3 +119,37 @@ func TestMixerPartialFailureUsesShortRetryTTL(t *testing.T) {
 		t.Fatalf("after recovered load: len=%d ttl=%v complete=%v", len(m.all), m.ttl, m.complete)
 	}
 }
+
+func TestMixerDeduplicatesAndAvoidsConsecutiveRepeats(t *testing.T) {
+	m := &mixer{}
+	set := Settings{
+		Mode: "pool",
+		Pool: []Source{
+			{URI: "spotify:playlist:p1", Name: "P1"},
+			{URI: "spotify:playlist:p2", Name: "P2"},
+		},
+	}
+	reader := stubTrackReader{fn: func(ctx context.Context, uri string) ([]string, error) {
+		switch uri {
+		case "spotify:playlist:p1":
+			return []string{"spotify:track:a", "spotify:track:b", "spotify:track:a"}, nil
+		default:
+			return []string{"spotify:track:b", "spotify:track:a"}, nil
+		}
+	}}
+
+	prev := ""
+	for i := 0; i < 40; i++ {
+		song, ok := m.draw(context.Background(), reader, set)
+		if !ok {
+			t.Fatalf("draw %d failed", i)
+		}
+		if len(m.all) != 2 {
+			t.Fatalf("expected deduplicated pool of 2 songs, got %d", len(m.all))
+		}
+		if song.Track == prev {
+			t.Fatalf("draw %d repeated consecutive track %q", i, prev)
+		}
+		prev = song.Track
+	}
+}

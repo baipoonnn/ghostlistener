@@ -135,3 +135,43 @@ func TestControllerTickSkipsRemovedAllowedUser(t *testing.T) {
 		t.Fatalf("status = (mode=%q, account=%q), want (%q, %q)", st.Mode, st.AccountID, ModeNotLinked, "")
 	}
 }
+
+func TestAdvanceMixGuardsSameTrackPromotion(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	src := Source{URI: "spotify:playlist:p1", Name: "P1"}
+	st := State{
+		UserID:   "alice",
+		Settings: Settings{Enabled: true, Mode: "pool", Pool: []Source{src}},
+	}
+	ctl := &controller{
+		cfg:     Config{Poll: 10 * time.Second},
+		sol:     newSoloist("ws://127.0.0.1:3679"),
+		started: true,
+		turn:    turn{Src: src, Pool: true, Track: "spotify:track:only"},
+		upNext:  &turn{Src: src, Pool: true, Track: "spotify:track:only"},
+	}
+
+	// Tick 1 (first play at 10s): must NOT promote upNext yet.
+	s := Status{Ours: SoloistState{Status: "playing", TrackURI: "spotify:track:only", PositionMS: 10_000}}
+	ctl.advanceMix(context.Background(), st, &s, now)
+	if ctl.upNext == nil || ctl.turn.Songs != 1 {
+		t.Fatalf("tick 1: prematurely promoted upNext=%v songs=%d", ctl.upNext, ctl.turn.Songs)
+	}
+
+	// Tick 2 (same play advancing to 30s): still must NOT promote.
+	s.Ours.PositionMS = 30_000
+	ctl.advanceMix(context.Background(), st, &s, now)
+	if ctl.upNext == nil || ctl.turn.Songs != 1 {
+		t.Fatalf("tick 2: prematurely promoted upNext=%v songs=%d", ctl.upNext, ctl.turn.Songs)
+	}
+
+	// Tick 3 (position jumps back to 2s -> queued copy actually started): promotes upNext.
+	s.Ours.PositionMS = 2_000
+	ctl.advanceMix(context.Background(), st, &s, now)
+	if ctl.upNext != nil {
+		t.Fatalf("tick 3: expected upNext to be promoted (queueNext runs and clears upNext without music)")
+	}
+	if ctl.turn.Songs != 1 || ctl.turn.lastPos != 2_000 {
+		t.Fatalf("tick 3: turn not reset for promoted track: %+v", ctl.turn)
+	}
+}

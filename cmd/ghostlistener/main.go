@@ -434,6 +434,9 @@ func (c *controller) advanceMix(ctx context.Context, st State, s *Status, now ti
 	dry := track == c.turn.Track || track == s.Ours.ContextURI || c.upNext == nil
 	switch {
 	case c.upNext != nil && track == c.upNext.Track:
+		if track == c.turn.Track && (!c.turn.count(track, pos) || c.turn.Songs <= 1) {
+			return
+		}
 		t := *c.upNext
 		t.Songs, t.lastTrack, t.lastPos = 1, track, pos
 		c.turn = t

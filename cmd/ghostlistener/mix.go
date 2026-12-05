@@ -25,6 +25,7 @@ type mixer struct {
 	complete    bool
 	all         []mixSong
 	bag         []mixSong // what's left of this round, in shuffled order
+	last        string    // last track URI drawn, to avoid back-to-back repeats across reshuffles
 	now         func() time.Time
 	loadTimeout time.Duration
 }
@@ -81,6 +82,7 @@ func (m *mixer) draw(ctx context.Context, music trackReader, s Settings) (mixSon
 		loadCtx, cancel := context.WithTimeout(ctx, m.timeout())
 		defer cancel()
 		var all []mixSong
+		seen := make(map[string]struct{})
 		var failed, cancelled bool
 		for _, src := range srcs {
 			tracks, err := music.Tracks(loadCtx, src.URI)
@@ -94,6 +96,10 @@ func (m *mixer) draw(ctx context.Context, music trackReader, s Settings) (mixSon
 				continue
 			}
 			for _, t := range tracks {
+				if _, dup := seen[t]; dup {
+					continue
+				}
+				seen[t] = struct{}{}
 				all = append(all, mixSong{Track: t, Src: src})
 			}
 		}
@@ -124,9 +130,14 @@ func (m *mixer) draw(ctx context.Context, music trackReader, s Settings) (mixSon
 		// Every song once per round, like shuffling one big playlist.
 		m.bag = append([]mixSong(nil), m.all...)
 		rand.Shuffle(len(m.bag), func(i, j int) { m.bag[i], m.bag[j] = m.bag[j], m.bag[i] })
+		// draw pops from the end of m.bag, so avoid placing m.last there.
+		if end := len(m.bag) - 1; end > 0 && m.bag[end].Track == m.last {
+			m.bag[0], m.bag[end] = m.bag[end], m.bag[0]
+		}
 	}
 	n := len(m.bag) - 1
 	song := m.bag[n]
 	m.bag = m.bag[:n]
+	m.last = song.Track
 	return song, true
 }
