@@ -11,6 +11,8 @@ state/
 # Build output
 /bin/
 /dist/
+site/dist/
+site/.astro/
 *.exe
 
 # Node (commitlint tooling)
