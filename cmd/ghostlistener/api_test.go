@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -213,5 +214,42 @@ func TestMusicLibraryBoundsConcurrency(t *testing.T) {
 	}
 	if peak := maxInFlight.Load(); peak > 8 {
 		t.Fatalf("max concurrent musicLibrary requests = %d, want <= 8", peak)
+	}
+}
+
+func TestMusicPairAndUnlinkSanitizeErrors(t *testing.T) {
+	dir := t.TempDir()
+	store, err := openStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newMusic(store)
+	m.http = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("internal dial tcp 10.0.0.5:443: secret-detail")
+	})}
+	h := &apiHandlers{store: store, music: m}
+
+	// musicPair must return generic error and not leak internal error details.
+	req := httptest.NewRequest(http.MethodPost, "/api/music/pair", nil)
+	rec := httptest.NewRecorder()
+	h.musicPair(rec, req)
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("musicPair status = %d, want 502", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "secret-detail") || strings.Contains(rec.Body.String(), "10.0.0.5") {
+		t.Fatalf("musicPair leaked internal error: %s", rec.Body.String())
+	}
+
+	// musicUnlink must return generic error and not leak filesystem paths.
+	secretDir := filepath.Join(dir, "secret-internal-path", "missing")
+	store.dir = secretDir
+	req2 := httptest.NewRequest(http.MethodDelete, "/api/music", nil)
+	rec2 := httptest.NewRecorder()
+	h.musicUnlink(rec2, req2)
+	if rec2.Code != http.StatusInternalServerError {
+		t.Fatalf("musicUnlink status = %d, want 500", rec2.Code)
+	}
+	if strings.Contains(rec2.Body.String(), "secret-internal-path") {
+		t.Fatalf("musicUnlink leaked filesystem path: %s", rec2.Body.String())
 	}
 }

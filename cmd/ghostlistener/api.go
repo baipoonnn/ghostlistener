@@ -525,7 +525,8 @@ func (h *apiHandlers) musicStatus(w http.ResponseWriter, r *http.Request) {
 
 func (h *apiHandlers) musicPair(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.music.Pair(r.Context(), h.store.Get().UserID); err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
+		slog.Warn("starting music pairing failed", "err", err)
+		writeError(w, http.StatusBadGateway, "could not start music pairing")
 		return
 	}
 	writeJSON(w, http.StatusOK, h.music.Status())
@@ -533,7 +534,8 @@ func (h *apiHandlers) musicPair(w http.ResponseWriter, r *http.Request) {
 
 func (h *apiHandlers) musicUnlink(w http.ResponseWriter, r *http.Request) {
 	if err := h.music.Unlink(); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		slog.Error("unlinking music connection failed", "err", err)
+		writeError(w, http.StatusInternalServerError, "could not unlink music connection")
 		return
 	}
 	writeJSON(w, http.StatusOK, h.music.Status())
