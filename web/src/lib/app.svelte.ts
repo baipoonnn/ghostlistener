@@ -13,6 +13,8 @@ import {
 } from './api.js';
 
 const POLL_MS = 5000;
+// A hidden tab still shows its title, so keep it current, just less often.
+const HIDDEN_POLL_MS = 30_000;
 const SEARCH_DELAY_MS = 300;
 const MAX_NAME_RUNES = 200;
 const MAX_IMAGE_LEN = 500;
@@ -94,6 +96,11 @@ class App {
 
 	/** Ticks every second for countdowns and track progress between polls. */
 	now = $state(Date.now());
+	/** Seconds until ghost takes over, counted down between polls. */
+	get takeoverIn() {
+		const s = this.status;
+		return s ? Math.max(0, (s.starts_in_seconds ?? 0) - Math.max(0, this.now - this.statusReceivedAt) / 1000) : 0;
+	}
 	#pollTimer: ReturnType<typeof setInterval> | undefined;
 	#tickTimer: ReturnType<typeof setInterval> | undefined;
 	#mounted = false;
@@ -175,9 +182,8 @@ class App {
 		if (!this.#mounted || this.auth !== 'in') return;
 		this.now = Date.now();
 		this.#tickTimer = setInterval(() => (this.now = Date.now()), 1000);
-		if (document.visibilityState === 'visible') {
-			this.#pollTimer = setInterval(() => this.refreshStatus(), POLL_MS);
-		}
+		const visible = document.visibilityState === 'visible';
+		this.#pollTimer = setInterval(() => this.refreshStatus(), visible ? POLL_MS : HIDDEN_POLL_MS);
 	}
 
 	signOut() {
@@ -257,7 +263,7 @@ class App {
 		}
 	}
 
-	/** Polls status while the tab is visible and signed in. Returns a cleanup function. */
+	/** Polls status while signed in, less often while the tab is hidden. Returns a cleanup function. */
 	start() {
 		this.#mounted = true;
 		const onVisibility = () => {
@@ -265,12 +271,8 @@ class App {
 				this.#stopTimers();
 				return;
 			}
-			if (document.visibilityState === 'visible') {
-				this.refreshStatus();
-				this.#syncTimers();
-			} else {
-				this.#stopTimers();
-			}
+			if (document.visibilityState === 'visible') this.refreshStatus();
+			this.#syncTimers();
 		};
 		this.refreshStatus();
 		document.addEventListener('visibilitychange', onVisibility);
