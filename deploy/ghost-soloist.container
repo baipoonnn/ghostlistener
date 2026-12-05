@@ -12,6 +12,8 @@ ContainerName=ghost-soloist
 # Host network so phones on the LAN find the player (mDNS). The control
 # WebSocket still listens on 127.0.0.1 only.
 Network=host
+# Map the host user to UID/GID 1000 (sol) so rootless Podman can write to /data.
+UserNS=keep-id:uid=1000,gid=1000
 Volume=%h/ghostlistener/soloist/data:/data:Z
 # Must match SOLOIST_DEVICE_NAME in ghostlistener.env.
 Environment=SOLOIST_DEVICE_NAME=ghostlistener
