@@ -29,6 +29,9 @@ func TestSettingsValidate(t *testing.T) {
 		{q(Source{URI: "https://evil.example"}), false},
 		{q(Source{URI: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy"}, Source{URI: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy"}), false},
 		{q(Source{URI: "", Image: "javascript:alert(1)"}), false},
+		{q(Source{URI: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", Tracks: 100_000}), true},
+		{q(Source{URI: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", Tracks: 100_001}), false},
+		{q(Source{URI: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", Tracks: -1}), false},
 	}
 	for _, c := range cases {
 		if got := c.s.validate() == ""; got != c.ok {

@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"math"
+	"math/rand/v2"
 	"testing"
 	"time"
 )
@@ -87,6 +89,13 @@ func TestPick(t *testing.T) {
 	s := Settings{Mode: "pool", Pool: pool, Context: Source{URI: "ctx"}}
 	if !present(s, turn{Src: Source{URI: "b"}, Pool: true}) || present(s, turn{Src: Source{URI: "ctx"}}) {
 		t.Error("switching to pool mode should end a classic turn")
+	}
+	overflow := []Source{
+		{URI: "spotify:playlist:1", Tracks: math.MaxInt/2 + 100},
+		{URI: "spotify:playlist:2", Tracks: math.MaxInt/2 + 100},
+	}
+	if got := pick(overflow, rand.IntN); got != (Source{}) {
+		t.Errorf("overflowing pool picked %+v, want zero Source", got)
 	}
 }
 

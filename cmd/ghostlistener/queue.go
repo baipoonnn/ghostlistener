@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -8,7 +9,10 @@ import (
 
 // defaultQueuedSongs is how long a queued entry of unknown size (an artist)
 // plays before ghost moves on.
-const defaultQueuedSongs = 10
+const (
+	defaultQueuedSongs = 10
+	maxSourceTracks    = 100_000
+)
 
 // turn is what ghost is playing: its context, or an entry from the queue, and
 // how many songs of it have started on our device.
@@ -53,9 +57,16 @@ func budget(src Source) int {
 func pick(pool []Source, intn func(int) int) Source {
 	total := 0
 	for _, p := range pool {
-		total += budget(p)
+		b := budget(p)
+		if b <= 0 {
+			continue
+		}
+		if total > math.MaxInt-b {
+			return Source{}
+		}
+		total += b
 	}
-	if total == 0 {
+	if total <= 0 {
 		return Source{}
 	}
 	n := intn(total)

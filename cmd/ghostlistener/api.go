@@ -75,6 +75,8 @@ func (src Source) validate() string {
 		return "images must be https URLs"
 	case src.Tracks < 0:
 		return "track counts can't be negative"
+	case src.Tracks > maxSourceTracks:
+		return "track counts must be at most 100000"
 	}
 	return ""
 }
