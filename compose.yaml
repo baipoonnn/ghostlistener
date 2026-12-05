@@ -17,7 +17,9 @@ services:
       # Log plays in the host's time zone, not UTC.
       - /etc/localtime:/etc/localtime:ro
     labels:
-      - com.centurylinklabs.watchtower.enable=true
+      # Lets WUD install new releases (see Updates).
+      - wud.watch=true
+      - wud.watch.digest=true
     depends_on:
       - soloist
     restart: unless-stopped
@@ -32,7 +34,9 @@ services:
     volumes:
       - soloist-data:/data
     labels:
-      - com.centurylinklabs.watchtower.enable=true
+      # Lets WUD install new releases (see Updates).
+      - wud.watch=true
+      - wud.watch.digest=true
     restart: unless-stopped
 
 volumes:
