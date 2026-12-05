@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import logo from '#lib/assets/favicon.svg';
 	import TopBar from '#lib/components/top-bar.svelte';
 	import LibraryPanel from '#lib/components/library-panel.svelte';
@@ -24,6 +25,14 @@
 	// would rerun it on every change, reloading everything in a tight loop.
 	onMount(() => app.start());
 
+	// Spotify skips its consent screen for an app you already allowed, so the trip
+	// through it shows nothing new for a few seconds. Say that it's on its way.
+	let signingIn = $state(false);
+	function startSignIn(e: MouseEvent) {
+		// A click that opens a new tab leaves this page where it is.
+		if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) signingIn = true;
+	}
+
 	// The first time someone signs in, walk them through the dashboard once it has loaded.
 	// While the player is unpaired or offline the controls are hidden, so wait for that too.
 	let tourChecked = false;
@@ -35,6 +44,9 @@
 		import('#lib/tour.js').then((t) => t.startTourOnce());
 	});
 </script>
+
+<!-- Back from Spotify restores this page from the back/forward cache, mid-sign-in. -->
+<svelte:window onpageshow={(e) => e.persisted && (signingIn = false)} />
 
 {#if app.auth === 'out'}
 	<main class="grid min-h-dvh place-items-center bg-linear-to-b from-[#2a2a2a] to-background p-6">
@@ -48,7 +60,21 @@
 					Use the Spotify account this server is set up for. Other accounts are turned away.
 				</p>
 			</div>
-			<Button size="pill" class="w-full" href="/login" data-sveltekit-reload>Continue with Spotify</Button>
+			<Button
+				size="pill"
+				class={['w-full', signingIn && 'pointer-events-none opacity-80']}
+				href="/login"
+				data-sveltekit-reload
+				aria-disabled={signingIn}
+				onclick={startSignIn}
+			>
+				{#if signingIn}
+					<Spinner aria-hidden="true" role="presentation" />
+					Opening Spotify…
+				{:else}
+					Continue with Spotify
+				{/if}
+			</Button>
 		</div>
 	</main>
 {:else if app.auth === 'loading'}
