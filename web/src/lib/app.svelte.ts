@@ -65,7 +65,9 @@ class App {
 
 	settings = $state<Settings | null>(null);
 	settingsError = $state('');
-	saving = $state(false);
+	#pendingSaves = $state(0);
+	saving = $derived(this.#pendingSaves > 0);
+	#savedSettings: Settings | null = null;
 
 	playlists = $state<Playlist[] | null>(null);
 	playlistsError = $state('');
@@ -143,15 +145,14 @@ class App {
 	setMode(mode: 'classic' | 'pool') {
 		if (mode === 'classic') return this.save({ mode }, 'Classic mode');
 		// What you picked in classic mode moves into the pool without duplicating the queue.
-		const pool = (this.settings?.pool ?? []).map(this.#compact);
-		const classic = [
-			...(this.settings?.context ? [this.settings.context] : []),
-			...(this.settings?.queue ?? [])
-		];
-		for (const src of classic) {
-			if (src.uri && !pool.some((p) => p.uri === src.uri)) pool.push(this.#compact(src));
-		}
-		this.save({ mode, pool: pool.slice(0, 50), queue: [] }, 'Pool mode: ghost mixes every song in the pool');
+		this.save((cur) => {
+			const pool = (cur.pool ?? []).map(this.#compact);
+			const classic = [...(cur.context ? [cur.context] : []), ...(cur.queue ?? [])];
+			for (const src of classic) {
+				if (src.uri && !pool.some((p) => p.uri === src.uri)) pool.push(this.#compact(src));
+			}
+			return { mode, pool: pool.slice(0, 50), queue: [] };
+		}, 'Pool mode: ghost mixes every song in the pool');
 	}
 
 	#stopTimers() {
@@ -209,9 +210,12 @@ class App {
 	}
 
 	async loadSettings() {
+		if (this.auth === 'out') return;
 		this.settingsError = '';
 		try {
-			this.settings = await api.settings();
+			const s = await api.settings();
+			this.#savedSettings = s;
+			this.settings = s;
 		} catch (e) {
 			this.#guard(e, (m) => (this.settingsError = m));
 		}
@@ -267,25 +271,42 @@ class App {
 	 * Applies a settings change at once and saves it. Saves run one at a time, so
 	 * quick taps can't land out of order; a refused save reloads the server's copy.
 	 */
-	save(change: Partial<Settings>, done?: string) {
-		if (!this.settings) return;
-		this.settings = { ...this.settings, ...change };
-		const next = this.settings;
-		this.saving = true;
+	save(change: Partial<Settings> | ((current: Settings) => Partial<Settings> | null), done?: string) {
+		if (!this.settings || this.auth === 'out') return;
+		const optimistic = typeof change === 'function' ? change(this.settings) : change;
+		if (!optimistic) return;
+		this.settings = { ...this.settings, ...optimistic };
+		this.#pendingSaves++;
 		this.#queue = this.#queue.then(async () => {
+			let shouldRefresh = false;
 			try {
-				await api.saveSettings(next);
+				if (this.auth === 'out') return;
+				const base = this.#savedSettings ?? this.settings;
+				if (!base) return;
+				const delta = typeof change === 'function' ? change(base) : change;
+				if (!delta) return;
+				const next: Settings = { ...base, ...delta };
+				if (this.#pendingSaves === 1) this.settings = next;
+				const saved = await api.saveSettings(next);
+				this.#savedSettings = saved;
+				if (this.#pendingSaves === 1) this.settings = saved;
 				if (done) toast.success(done);
+				shouldRefresh = true;
 			} catch (e) {
-				if (e instanceof SignedOut) this.signedOut = true;
-				else toast.error("Couldn't save that", { description: message(e) });
-				await this.loadSettings();
+				if (e instanceof SignedOut) {
+					this.signOut();
+				} else {
+					toast.error("Couldn't save that", { description: message(e) });
+					await this.loadSettings();
+				}
 			} finally {
-				this.saving = false;
+				this.#pendingSaves = Math.max(0, this.#pendingSaves - 1);
+				// Status reflects the change on the server's next check; ask for it once all queued saves settle.
+				if (shouldRefresh && this.#pendingSaves === 0 && this.auth === 'in') {
+					this.refreshStatus();
+				}
 			}
 		});
-		// Status reflects the change on the server's next check; ask for it now.
-		this.#queue.then(() => this.refreshStatus());
 	}
 
 	/** Classic: plays from a new context and keeps the queue, as in Spotify. Pool: adds to the pool. */
@@ -308,13 +329,21 @@ class App {
 			toast.error(`${this.pooled ? 'The pool' : 'The queue'} is full`, { description: 'It holds up to 50 entries.' });
 			return;
 		}
-		const next = [...raw.map(this.#compact), clean];
-		this.save(this.pooled ? { pool: next } : { queue: next }, `Added ${clean.name} to ${where}`);
+		this.save((cur) => {
+			const pooled = cur.mode === 'pool';
+			const list = (pooled ? cur.pool : cur.queue) ?? [];
+			if (list.some((s) => s.uri === clean.uri) || list.length >= 50) return null;
+			const next = [...list.map(this.#compact), clean];
+			return pooled ? { pool: next } : { queue: next };
+		}, `Added ${clean.name} to ${where}`);
 	}
 
 	dequeue(uri: string) {
-		if (this.pooled) this.save({ pool: (this.settings?.pool ?? []).filter((s) => s.uri !== uri).map(this.#compact) });
-		else this.save({ queue: (this.settings?.queue ?? []).filter((s) => s.uri !== uri).map(this.#compact) });
+		this.save((cur) =>
+			cur.mode === 'pool'
+				? { pool: (cur.pool ?? []).filter((s) => s.uri !== uri).map(this.#compact) }
+				: { queue: (cur.queue ?? []).filter((s) => s.uri !== uri).map(this.#compact) }
+		);
 	}
 
 	clearQueue() {
@@ -324,12 +353,14 @@ class App {
 
 	/** Moves a queue entry up (-1) or down (+1). */
 	move(uri: string, by: number) {
-		const q = (this.settings?.queue ?? []).map(this.#compact);
-		const i = q.findIndex((s) => s.uri === uri);
-		const j = i + by;
-		if (i < 0 || j < 0 || j >= q.length) return;
-		[q[i], q[j]] = [q[j], q[i]];
-		this.save({ queue: q });
+		this.save((cur) => {
+			const q = (cur.queue ?? []).map(this.#compact);
+			const i = q.findIndex((s) => s.uri === uri);
+			const j = i + by;
+			if (i < 0 || j < 0 || j >= q.length) return null;
+			[q[i], q[j]] = [q[j], q[i]];
+			return { queue: q };
+		});
 	}
 
 	/** Playlists open only through the music connection; elsewhere tapping one plays it. */
