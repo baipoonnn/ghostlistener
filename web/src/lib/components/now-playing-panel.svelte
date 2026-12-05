@@ -12,7 +12,18 @@
 
 	const np = $derived(nowPlaying(app.status, app.now, app.statusReceivedAt));
 	const pct = $derived(np && np.durationMs ? (np.positionMs / np.durationMs) * 100 : 0);
+	// Until the player is paired and online, the controls hold the only thing to do: put them first.
+	const needsSetup = $derived(app.status?.mode === 'player_down');
+	const setupTint = $derived(
+		app.status?.soloist.connected ? 'bg-primary/12 ring-1 ring-primary/50' : 'bg-destructive/12 ring-1 ring-destructive/50'
+	);
 </script>
+
+{#snippet controls()}
+	<div id={needsSetup ? 'setup-card' : undefined} class="scroll-mt-4 rounded-lg p-4 {needsSetup ? setupTint : 'bg-elevated'}">
+		<GhostControls />
+	</div>
+{/snippet}
 
 {#if compact}
 	<section class="flex flex-col gap-3 rounded-lg bg-black/30 p-4" aria-label="Now playing" data-tour="now-playing">
@@ -60,6 +71,7 @@
 	</section>
 {:else}
 <div class="flex flex-col gap-4 p-4">
+	{#if needsSetup}{@render controls()}{/if}
 	<div class="flex flex-col gap-4" data-tour="now-playing">
 	<h2 class="truncate font-bold">{np?.ghost ? app.chosen.name : np ? np.device : 'Now playing'}</h2>
 
@@ -107,8 +119,6 @@
 	{/if}
 	</div>
 
-	<div class="rounded-lg bg-elevated p-4">
-		<GhostControls />
-	</div>
+	{#if !needsSetup}{@render controls()}{/if}
 </div>
 {/if}
