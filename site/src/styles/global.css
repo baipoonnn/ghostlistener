@@ -538,3 +538,16 @@ html.motion-ready [data-reveal] {
 		border-radius: 7px;
 	}
 }
+
+/* Memory tile: the one block ghostlistener uses breathes while the tile is hovered. */
+@keyframes ram-breathe {
+	50% {
+		box-shadow: 0 0 14px 2px rgb(169 112 255 / 0.6);
+		background: var(--color-accent-bright);
+	}
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	#ram-tile:hover .ram-used {
+		animation: ram-breathe 1.4s ease-in-out infinite;
+	}
+}
