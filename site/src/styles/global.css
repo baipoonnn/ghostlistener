@@ -358,7 +358,7 @@ html.motion-ready [data-reveal] {
 	letter-spacing: -0.04em;
 }
 .hero-intro h1 span {
-	color: #b89bdd;
+	color: var(--color-accent-bright);
 }
 .hero-description {
 	max-width: 470px;
@@ -380,29 +380,30 @@ html.motion-ready [data-reveal] {
 	min-height: 48px;
 	align-items: center;
 	justify-content: center;
-	padding: 0 1.25rem;
-	border-radius: 8px;
+	padding: 0 1.5rem;
+	border-radius: 999px;
 	font-size: 0.94rem;
-	font-weight: 750;
+	font-weight: 700;
 	text-decoration: none;
 	transition:
 		background-color 160ms ease,
 		border-color 160ms ease;
 }
 .hero-primary {
-	background: #b78aef;
-	color: #151019;
+	background: var(--color-accent);
+	color: var(--color-ink);
 }
 .hero-primary:hover {
-	background: #d2b5f8;
+	background: var(--color-accent-bright);
 }
 .hero-secondary {
-	border: 1px solid #4d4752;
+	border: 1px solid rgb(255 255 255 / 0.15);
+	background: rgb(255 255 255 / 0.04);
 	color: #f6f3fa;
 }
 .hero-secondary:hover {
-	background: #26222b;
-	border-color: #817687;
+	background: rgb(255 255 255 / 0.09);
+	border-color: rgb(255 255 255 / 0.25);
 }
 .hero-description .hero-risk {
 	max-width: 48ch;
@@ -412,7 +413,7 @@ html.motion-ready [data-reveal] {
 	line-height: 1.5;
 }
 .hero-risk a {
-	color: #d7bdf8;
+	color: var(--color-accent-bright);
 	text-decoration: underline;
 	text-underline-offset: 3px;
 }
@@ -463,7 +464,7 @@ html.motion-ready [data-reveal] {
 	background: #151419;
 }
 #bento-grid > article:nth-child(2) {
-	background: #b78aef;
+	background: var(--color-accent);
 }
 .bento-tile::after {
 	display: none;
