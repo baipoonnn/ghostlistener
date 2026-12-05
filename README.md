@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="#install"><strong>Install</strong></a> •
+  <a href="#troubleshooting"><strong>Troubleshooting</strong></a> •
   <a href="https://github.com/baipoonnn/ghostlistener/issues/new?labels=bug"><strong>Report a bug</strong></a> •
   <a href="CONTRIBUTING.md"><strong>Contribute</strong></a>
 </p>
@@ -38,10 +39,19 @@ takes over again after a few minutes.
 
 <h2 id="install"><img src="docs/images/sections/install.svg" alt="Install" width="100%"></h2>
 
-You need Linux on x86_64 with Docker, Spotify Premium, and an app on the
+### Requirements
+
+You need Linux (`x86_64` or `arm64`, including a Raspberry Pi on a 64-bit OS)
+with Docker or Podman, Spotify Premium, and an app on the
 [Spotify developer dashboard](https://developer.spotify.com/dashboard). In that
 app, add `http://127.0.0.1:4467/callback` as a redirect URI, then note the
 client ID and create a Soloist API key.
+
+> [!NOTE]
+> Windows and macOS are not supported. Docker Desktop runs containers inside a
+> VM whose host networking only forwards TCP and UDP ports, not mDNS multicast
+> packets, so Spotify cannot discover the player on your network. Run
+> ghostlistener on a Linux machine instead.
 
 1. Make a folder and save this in it as `compose.yaml`:
 
@@ -112,12 +122,13 @@ containers.
 
 ### Troubleshooting
 
-| Problem                                     | What to do                                                                                                                                                                                                                                                                            |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The player isn't in Spotify's devices list  | Pair from a phone or computer on the same Wi-Fi as the server, not a guest network. Both containers need `network_mode: host`, and the server must run Linux: Docker Desktop on Windows or macOS keeps the player off your network. A firewall must let mDNS (UDP port 5353) through. |
-| The dashboard says "Can't reach the player" | Run `docker compose logs soloist`. Check that `SOLOIST_API_KEY` is set and that both containers use host networking.                                                                                                                                                                  |
-| A container stops right after it starts     | Run `docker compose logs`. It names the wrong setting and how to fix it.                                                                                                                                                                                                              |
-| Sign-in fails                               | The error page says why and what to do. The startup log prints the redirect URI your Spotify app must list.                                                                                                                                                                           |
+| Problem                                     | What to do                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Running on Windows or macOS                 | Windows and macOS are not supported. Docker Desktop's host networking does not forward mDNS multicast traffic out of its VM, so Spotify cannot see the player. Run ghostlistener on a Linux host (`x86_64` or `arm64`, such as a Raspberry Pi, mini PC, or Linux VM with bridged networking). |
+| The player isn't in Spotify's devices list  | Pair from a phone or computer on the same Wi-Fi as the Linux server, not a guest network. Both containers need `network_mode: host`, and a firewall must allow mDNS (UDP port 5353).                                                                                                          |
+| The dashboard says "Can't reach the player" | Run `docker compose logs soloist`. Check that `SOLOIST_API_KEY` is set, that the host is Linux `x86_64` or `arm64`, and that both containers use host networking.                                                                                                                             |
+| A container stops right after it starts     | Run `docker compose logs`. It names the wrong setting and how to fix it.                                                                                                                                                                                                                      |
+| Sign-in fails                               | The error page says why and what to do. The startup log prints the redirect URI your Spotify app must list.                                                                                                                                                                                   |
 
 <h2 id="updates"><img src="docs/images/sections/updates.svg" alt="Updates" width="100%"></h2>
 

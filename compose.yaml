@@ -1,6 +1,7 @@
-# ghostlistener and Soloist, Spotify's headless player. Linux on x86_64 only:
-# both use the host network, so phones on the LAN find Soloist and ghostlistener
-# reaches Soloist's control socket on 127.0.0.1.
+# ghostlistener and Soloist, Spotify's headless player. Linux only (x86_64 or
+# arm64; Windows and macOS are not supported): both use the host network, so
+# phones on the LAN find Soloist and ghostlistener reaches Soloist's control
+# socket on 127.0.0.1.
 services:
   ghostlistener:
     image: ghcr.io/baipoonnn/ghostlistener:latest

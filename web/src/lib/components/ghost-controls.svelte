@@ -124,8 +124,8 @@
 						<li>Use the same Wi-Fi as the server. Guest networks usually hide other devices.</li>
 						<li>The soloist container needs host networking (<code>network_mode: host</code>).</li>
 						<li>
-							Docker Desktop on Windows or macOS keeps the player off your network, so phones never see it. Run it on
-							Linux.
+							Windows and macOS are not supported. Docker Desktop keeps the player off your network, so Spotify cannot
+							discover it. Run ghostlistener on Linux.
 						</li>
 						<li>A firewall on the server can block discovery. Allow mDNS (UDP port 5353).</li>
 					</ul>
@@ -135,7 +135,7 @@
 			<div class="flex flex-col gap-2.5 rounded-lg bg-elevated p-4 text-sm">
 				<h3 class="font-bold">If it stays offline, check your setup</h3>
 				<ol class="flex flex-col gap-2.5 text-muted-foreground">
-					{#each ['Check that the soloist container is running. Its log says what went wrong: docker compose logs soloist', 'SOLOIST_API_KEY must be set on the soloist service.', 'Run both containers with host networking, or set SOLOIST_WS to the address of the Soloist WebSocket.', 'The host must be Linux x86_64, since Spotify only publishes Soloist for x86_64.'] as step, i (i)}
+					{#each ['Check that the soloist container is running. Its log says what went wrong: docker compose logs soloist', 'SOLOIST_API_KEY must be set on the soloist service.', 'Run both containers with host networking, or set SOLOIST_WS to the address of the Soloist WebSocket.', 'The host must be Linux on x86_64 or arm64. Windows and macOS are not supported.'] as step, i (i)}
 						<li class="flex gap-3">
 							<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight text-foreground font-bold">
 								{i + 1}
