@@ -4,16 +4,21 @@ import '../styles/global.css';
 interface Props {
 	title?: string;
 	description?: string;
+	/** Path under the site root, such as 'spotify-app/'. Empty for the home page. */
+	path?: string;
 }
 
 const {
 	title = 'ghostlistener: Self-hosted silent Spotify player for Linux',
-	description = 'Keeps Spotify playing on a silent player on your Linux server while you are away. Pauses when another device plays. Runs in Docker or Podman on Linux x86_64 and arm64.'
+	description = 'Keeps Spotify playing on a silent player on your Linux server while you are away. Pauses when another device plays. Runs in Docker or Podman on Linux x86_64 and arm64.',
+	path = ''
 } = Astro.props;
+const home = path === '';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const canonicalUrl = 'https://baipoonnn.github.io/ghostlistener/';
-const ogImage = `${canonicalUrl}images/screenshot.png`;
+const siteUrl = 'https://baipoonnn.github.io/ghostlistener/';
+const canonicalUrl = siteUrl + path;
+const ogImage = `${siteUrl}images/screenshot.png`;
 const ogImageAlt = 'The ghostlistener dashboard with made-up music: listening hours split between ghost and you.';
 
 const jsonLd = {
@@ -46,10 +51,10 @@ const jsonLd = {
 
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content="ghostlistener" />
-		<meta property="og:title" content="ghostlistener: Self-hosted silent Spotify player for Linux" />
+		<meta property="og:title" content={title} />
 		<meta
 			property="og:description"
-			content="Keeps Spotify playing on a silent player on your Linux server while you are away, and pauses as soon as you press play."
+			content={home ? 'Keeps Spotify playing on a silent player on your Linux server while you are away, and pauses as soon as you press play.' : description}
 		/>
 		<meta property="og:url" content={canonicalUrl} />
 		<meta property="og:image" content={ogImage} />
@@ -58,16 +63,16 @@ const jsonLd = {
 		<meta property="og:image:alt" content={ogImageAlt} />
 
 		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:title" content="ghostlistener: Self-hosted silent Spotify player for Linux" />
+		<meta name="twitter:title" content={title} />
 		<meta
 			name="twitter:description"
-			content="Self-hosted silent Spotify player powered by Spotify Soloist for Linux x86_64 and arm64."
+			content={home ? 'Self-hosted silent Spotify player powered by Spotify Soloist for Linux x86_64 and arm64.' : description}
 		/>
 		<meta name="twitter:image" content={ogImage} />
 		<meta name="twitter:image:alt" content={ogImageAlt} />
 
 		<link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
-		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+		{home && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
 		<script is:inline>
 			if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
 				document.documentElement.classList.add('motion-ready');

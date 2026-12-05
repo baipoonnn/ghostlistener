@@ -3,9 +3,9 @@ import { Menu } from 'lucide-astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const links = [
-	{ href: '#how-it-works', label: 'How it works' },
-	{ href: '#features', label: 'Features' },
-	{ href: '#install', label: 'Install' }
+	{ href: `${base}/#how-it-works`, label: 'How it works' },
+	{ href: `${base}/#features`, label: 'Features' },
+	{ href: `${base}/#install`, label: 'Install' }
 ];
 ---
 
@@ -14,7 +14,7 @@ const links = [
 	class="sticky top-0 z-40 border-b border-transparent bg-canvas/75 backdrop-blur-md transition-colors duration-200"
 >
 	<div class="mx-auto flex h-16 w-[min(1100px,calc(100%-32px))] items-center justify-between gap-5">
-		<a href="#main" class="inline-flex items-center gap-2.5 text-[1.05rem] font-bold tracking-tight text-white no-underline">
+		<a href={`${base}/`} class="inline-flex items-center gap-2.5 text-[1.05rem] font-bold tracking-tight text-white no-underline">
 			<img src={`${base}/favicon.svg`} alt="" width="28" height="28" class="block size-7" />
 			<span>ghostlistener</span>
 		</a>
