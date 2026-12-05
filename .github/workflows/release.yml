@@ -1,8 +1,8 @@
 name: release
 
 # Pushing a tag like v1.2.3 publishes both images as :1.2.3 and :latest, then
-# creates the GitHub release. Servers running WUD or Podman auto-update
-# pick up :latest from there.
+# creates the GitHub release. `docker compose pull` or Podman auto-update
+# picks up :latest from there.
 on:
   push:
     tags: ['v*']

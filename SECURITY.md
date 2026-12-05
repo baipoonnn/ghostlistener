@@ -27,8 +27,5 @@ and how to reproduce it.
   provided files do.
 - Keep `GHOST_LISTEN` on 127.0.0.1 and put a reverse proxy with HTTPS in front
   if the dashboard is reached from other machines.
-- The `wud` service in `compose.yaml` mounts the Docker socket so it can
-  recreate containers, which gives it root-level control of the host. Remove it
-  and update by hand if you don't want that.
 - Spotify publishes no checksum or signature for Soloist builds, so the Soloist
   container trusts the HTTPS download from Spotify's CDN.

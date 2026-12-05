@@ -16,10 +16,6 @@ services:
       - ghost-data:/data
       # Log plays in the host's time zone, not UTC.
       - /etc/localtime:/etc/localtime:ro
-    labels:
-      # Lets the wud service below install new releases.
-      - wud.watch=true
-      - wud.watch.digest=true
     depends_on:
       - soloist
     restart: unless-stopped
@@ -33,21 +29,6 @@ services:
       SOLOIST_DEVICE_NAME: ghostlistener
     volumes:
       - soloist-data:/data
-    labels:
-      # Lets the wud service below install new releases.
-      - wud.watch=true
-      - wud.watch.digest=true
-    restart: unless-stopped
-
-  # Installs new ghostlistener releases: it checks GHCR for newer images and
-  # recreates the two services above. It touches nothing else on the host.
-  wud:
-    image: getwud/wud
-    environment:
-      WUD_WATCHER_LOCAL_WATCHBYDEFAULT: "false"
-      WUD_TRIGGER_DOCKER_LOCAL_PRUNE: "true"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
 
 volumes:
