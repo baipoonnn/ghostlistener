@@ -12,7 +12,6 @@
 # line, where other processes could read it.
 set -e
 
-URL=https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz
 BIN=/data/bin/soloist
 TGZ=/data/bin/soloist.tgz
 
@@ -22,9 +21,11 @@ fail() {
 }
 
 arch=$(uname -m)
-if [ "$arch" != x86_64 ]; then
-	fail "Spotify only publishes Soloist for Linux x86_64 (amd64), not $arch. Run this container on an x86_64 host or enable x86_64 emulation."
-fi
+case "$arch" in
+	x86_64) URL=https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz ;;
+	aarch64|arm64) URL=https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz ;;
+	*) fail "Unsupported architecture $arch. This image supports Linux x86_64 (amd64) and aarch64 (arm64)." ;;
+esac
 
 if ! mkdir -p /data/bin 2>/dev/null || [ ! -w /data/bin ]; then
 	fail "Cannot write to /data. The soloist container runs as UID 1000 (sol). Make the mounted folder writable by UID 1000 (chown -R 1000:1000 <folder>), use a named volume, or in rootless Podman set UserNS=keep-id:uid=1000,gid=1000 and add :Z if SELinux is enabled."
