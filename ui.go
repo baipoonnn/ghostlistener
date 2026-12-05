@@ -1,24 +1,20 @@
 package main
 
 import (
-	"embed"
 	"io/fs"
 	"net/http"
 	"path"
 	"strings"
-)
 
-// The dashboard is built by `npm --prefix web run build` before `go build`.
-//
-//go:embed all:web/build
-var webBuild embed.FS
+	"ghostlistener/web"
+)
 
 // uiHandler serves the built dashboard. Unknown paths get index.html so the
 // client-side router can handle them.
 func uiHandler() http.Handler {
-	files, err := fs.Sub(webBuild, "web/build")
+	files, err := fs.Sub(web.Build, "build")
 	if err != nil {
-		panic(err) // only if the embed path above is wrong
+		panic(err) // only if the embed path in package web is wrong
 	}
 	fileServer := http.FileServerFS(files)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
