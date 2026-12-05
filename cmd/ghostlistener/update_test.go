@@ -4,7 +4,9 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestNewerVersion(t *testing.T) {
@@ -89,4 +91,41 @@ func TestReleaseURL(t *testing.T) {
 	if got := releaseURL("dev"); got != "" {
 		t.Errorf("releaseURL(dev) = %q, want empty", got)
 	}
+}
+
+func TestUpdatesRefresh(t *testing.T) {
+	old := version
+	version = "v1.0.0"
+	defer func() { version = old }()
+
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Location", "https://github.com/baipoonnn/ghostlistener/releases/tag/v1.1.0")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer srv.Close()
+	u := newUpdates()
+	u.url = srv.URL
+
+	// The first status request checks at once, without waiting for it.
+	u.Refresh()
+	deadline := time.Now().Add(5 * time.Second)
+	for u.Latest() == nil && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := u.Latest(); got == nil || got.Version != "v1.1.0" {
+		t.Fatalf("Latest() = %+v after Refresh, want v1.1.0", got)
+	}
+	// The dashboard polls every few seconds; those don't check again.
+	for range 5 {
+		u.Refresh()
+	}
+	time.Sleep(50 * time.Millisecond)
+	if n := hits.Load(); n != 1 {
+		t.Fatalf("GitHub was asked %d times, want 1", n)
+	}
+
+	// Checking switched off: no updates value at all.
+	(*updates)(nil).Refresh()
 }

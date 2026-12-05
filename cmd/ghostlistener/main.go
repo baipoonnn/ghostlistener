@@ -40,9 +40,9 @@ func main() {
 	go sol.Run(ctx)
 	go music.Start(ctx)
 	go ctl.run(ctx)
-	upd := newUpdates()
+	var upd *updates // nil: never checks
 	if cfg.UpdateCheck && version != "dev" {
-		go upd.Run(ctx)
+		upd = newUpdates()
 	}
 
 	handler := routes(auth, &apiHandlers{store: store, api: api, ctl: ctl, music: music, updates: upd})

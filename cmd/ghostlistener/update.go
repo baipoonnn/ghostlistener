@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -19,15 +20,12 @@ var version = "dev"
 const repoURL = "https://github.com/baipoonnn/ghostlistener"
 
 // latestReleaseURL redirects to the newest release's page, such as
-// .../releases/tag/v1.2.3. The REST API allows 60 unauthenticated requests an
-// hour, even when nothing changed; this page has no such limit, so a minute
-// between checks is cheap.
+// .../releases/tag/v1.2.3. A HEAD request reads the tag from the redirect
+// without fetching a page or touching the REST API's rate limit.
 const latestReleaseURL = repoURL + "/releases/latest"
 
-const (
-	checkEvery      = time.Minute
-	checkAfterError = 10 * time.Minute
-)
+// checkEvery is how stale the answer may get while the dashboard is open.
+const checkEvery = 10 * time.Minute
 
 // releaseURL is the release notes page for a version, or "" for a build
 // that isn't a release.
@@ -44,12 +42,18 @@ type Update struct {
 	URL     string `json:"url"` // the release notes on GitHub
 }
 
-// updates asks GitHub every minute for the latest release. It only reads; the
+// updates asks GitHub for the latest release, but only while someone has the
+// dashboard open: the first status request checks at once, later ones at
+// most every checkEvery. Nobody looking means no requests. It only reads; the
 // owner installs the update with `docker compose pull`.
 type updates struct {
-	url    string
-	http   *http.Client
-	latest atomic.Pointer[Update]
+	url     string
+	http    *http.Client
+	latest  atomic.Pointer[Update]
+	mu      sync.Mutex
+	checked time.Time // last check started; zero until the first
+	busy    bool
+	failing bool // log one line per outage, not one per check
 }
 
 func newUpdates() *updates {
@@ -68,25 +72,31 @@ func (u *updates) Latest() *Update {
 	return u.latest.Load()
 }
 
-func (u *updates) Run(ctx context.Context) {
-	failing := false
-	for {
+// Refresh starts a check in the background when the last one is older than
+// checkEvery. The status request doesn't wait; its next poll sees the result.
+// Safe on a nil *updates, which means checking is off.
+func (u *updates) Refresh() {
+	if u == nil {
+		return
+	}
+	u.mu.Lock()
+	if u.busy || time.Since(u.checked) < checkEvery {
+		u.mu.Unlock()
+		return
+	}
+	u.busy, u.checked = true, time.Now()
+	u.mu.Unlock()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		err := u.check(ctx)
-		if err != nil && ctx.Err() == nil && !failing {
-			// Once per outage, not once a minute.
+		cancel()
+		u.mu.Lock()
+		if err != nil && !u.failing {
 			slog.Info("update check failed", "err", err)
 		}
-		failing = err != nil
-		wait := checkEvery
-		if failing {
-			wait = checkAfterError
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(wait):
-		}
-	}
+		u.failing, u.busy = err != nil, false
+		u.mu.Unlock()
+	}()
 }
 
 func (u *updates) check(ctx context.Context) error {

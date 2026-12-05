@@ -133,6 +133,7 @@ func (h *apiHandlers) status(w http.ResponseWriter, r *http.Request) {
 	s := h.ctl.Status()
 	s.SettingsRev, s.PlaysRev = h.store.Revs()
 	s.Music = h.music.Status()
+	h.updates.Refresh()
 	s.Update = h.updates.Latest()
 	s.Version, s.VersionURL = version, releaseURL(version)
 	writeJSON(w, http.StatusOK, s)
