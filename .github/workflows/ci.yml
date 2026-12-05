@@ -19,13 +19,17 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       # The Go binary embeds the built dashboard, so build it first.
       - run: npm --prefix web ci
       - run: npm --prefix web run check
+      - run: npm ci
+      - run: npm run format:check
       - run: npm --prefix web run build
       - run: go vet ./...
       - run: go test -race ./...

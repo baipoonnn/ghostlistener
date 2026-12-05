@@ -34,9 +34,10 @@ For UI work, also run `npm --prefix web run dev`. The dev server forwards
 go vet ./...
 go test ./...
 npm --prefix web run check
+npm run format:check
 ```
 
-CI runs these, `govulncheck`, and a build of both container images.
+Run `npm run format` to fix formatting. Go code uses `gofmt`. CI runs these, `govulncheck`, and a build of both container images.
 
 ## Commits
 
