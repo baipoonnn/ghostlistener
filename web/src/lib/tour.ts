@@ -13,52 +13,55 @@ function onScreen(name: string) {
 type Step = { target?: string; title: string; text: string };
 
 function steps(): Step[] {
-	const tap = app.opensPlaylists
-		? 'Tap a playlist to open it.'
-		: 'Tap a playlist and ghost plays it (in Pool mode it joins the pool).';
-	const queue =
-		'The button on the right adds it to the queue or pool. A purple check means it is already in, and clicking the check takes it out.';
+	const libraryAction = app.opensPlaylists
+		? 'Tap a playlist to browse it.'
+		: 'Tap a playlist to play it.';
+	const libraryToggle = 'The button on the right adds or removes it from your queue or pool.';
 	return [
 		{
 			title: 'Welcome to ghostlistener',
-			text: "Ghost plays Spotify on a silent player on your server while you're away. When you press play on your phone or computer, it stops and lets you listen."
+			text: "Keeps Spotify playing silently when you're not listening. Play anything on another device and it gets out of your way."
 		},
 		{
 			target: 'switch',
-			title: 'Ghost on or off',
-			text: 'While it is on, ghost starts once your devices have been quiet for the wait you pick below. Turn it off and ghost never plays.'
+			title: 'On / off',
+			text: "Turn this off to stop ghost from taking over. Leave it on and it starts automatically when you're idle."
 		},
 		{
 			target: 'modes',
-			title: 'What ghost plays',
-			text: 'Classic plays one playlist on repeat, after any songs you queue. Pool mixes playlists, albums, artists and Liked Songs into one shuffled list.'
+			title: 'Classic vs. Pool',
+			text: 'Classic plays your queue first, then loops whatever you pick. Pool shuffles everything you add together.'
 		},
 		{
 			target: 'wait',
-			title: 'How long ghost waits',
-			text: 'Ghost takes over after all your devices have been quiet this long.'
+			title: 'Wait time',
+			text: 'How long ghost waits after you stop listening before it takes over.'
 		},
-		{ target: 'library', title: 'Your library', text: `${tap} ${queue}` },
-		{ target: 'library-button', title: 'Your library', text: `Your playlists open here. ${tap} ${queue}` },
+		{ target: 'library', title: 'Your Library', text: `${libraryAction} ${libraryToggle}` },
+		{
+			target: 'library-button',
+			title: 'Your Library',
+			text: 'Open your playlists here to pick what ghost plays or add them to your queue or pool.'
+		},
 		{
 			target: 'search',
 			title: 'Search',
-			text: 'Find albums, artists and songs. Open one to have ghost play it or to add it to the queue.'
+			text: 'Find any song, album, artist, or playlist to play or add.'
 		},
 		{
 			target: 'now-playing',
 			title: 'Now playing',
-			text: 'The song playing on your account right now. "Playing on ghostlistener" under it means ghost is the one playing.'
+			text: "Shows what's playing on your account right now, and whether it's you or ghost."
 		},
 		{
 			target: 'stats',
 			title: 'Your listening',
-			text: 'Plays and hours for the last 7 days, 30 days or this year, split between you and ghost.'
+			text: 'Your plays, listening time, and top music, split between you and ghost.'
 		},
 		{
 			target: 'account',
-			title: 'Your account',
-			text: 'Log out from here, or open this tour again with Take the tour.'
+			title: 'Account',
+			text: 'Log out here, or replay this tour anytime.'
 		}
 	];
 }
