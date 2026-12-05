@@ -30,11 +30,7 @@
 		if (!r) return undefined;
 		const q = app.query.trim().toLowerCase();
 		return (
-			r.artists.find((a) => a.name.toLowerCase() === q) ??
-			r.tracks[0] ??
-			r.artists[0] ??
-			r.albums[0] ??
-			r.playlists[0]
+			r.artists.find((a) => a.name.toLowerCase() === q) ?? r.tracks[0] ?? r.artists[0] ?? r.albums[0] ?? r.playlists[0]
 		);
 	});
 
@@ -53,7 +49,11 @@
 			<div class="flex items-end justify-between gap-2">
 				<h2 {id} class="text-2xl font-bold tracking-tight">{title}</h2>
 				{#if filter === 'all' && items.length > 6}
-					<Button variant="link" class="h-auto p-0 font-bold text-muted-foreground hover:text-foreground" onclick={() => (filter = f)}>
+					<Button
+						variant="link"
+						class="h-auto p-0 font-bold text-muted-foreground hover:text-foreground"
+						onclick={() => (filter = f)}
+					>
 						Show all
 					</Button>
 				{/if}
@@ -83,7 +83,10 @@
 	</ToggleGroup.Root>
 
 	{#if app.searchError && r}
-		<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/15 px-4 py-3 text-sm" role="alert">
+		<div
+			class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/15 px-4 py-3 text-sm"
+			role="alert"
+		>
 			<p class="text-foreground">Couldn't search Spotify. {app.searchError}</p>
 			<Button variant="secondary" size="sm" class="rounded-full" onclick={() => app.setQuery(app.query)}>
 				Try again
@@ -119,14 +122,21 @@
 						{@const kind = kindOf(top.uri)}
 						<section class="flex flex-col gap-2" aria-labelledby="top-title">
 							<h2 id="top-title" class="text-2xl font-bold tracking-tight">Top result</h2>
-							<div class="group relative flex flex-1 flex-col gap-5 rounded-lg bg-white/7 p-5 transition-colors hover:bg-white/12 has-[button:focus-visible]:bg-white/12">
+							<div
+								class="group relative flex flex-1 flex-col gap-5 rounded-lg bg-white/7 p-5 transition-colors hover:bg-white/12 has-[button:focus-visible]:bg-white/12"
+							>
 								<button
 									type="button"
 									class="absolute inset-0 rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-foreground"
 									aria-label="Open {top.name}"
 									onclick={() => openTop(top)}
 								></button>
-								<Cover src={top.image} name={top.name} round={kind === 'artist'} class="pointer-events-none size-24 shadow-lg shadow-black/50" />
+								<Cover
+									src={top.image}
+									name={top.name}
+									round={kind === 'artist'}
+									class="pointer-events-none size-24 shadow-lg shadow-black/50"
+								/>
 								<span class="flex min-w-0 flex-col gap-1">
 									<span class="line-clamp-2 text-3xl font-bold tracking-tight">{top.name}</span>
 									<span class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
@@ -138,7 +148,9 @@
 									<button
 										type="button"
 										class="group/queue grid size-10 place-items-center rounded-full bg-black/60 hover:scale-105"
-										aria-label={app.queued(top.uri) ? `Remove ${top.name} from ${app.queueName}` : `Add ${top.name} to ${app.queueName}`}
+										aria-label={app.queued(top.uri)
+											? `Remove ${top.name} from ${app.queueName}`
+											: `Add ${top.name} to ${app.queueName}`}
 										onclick={() => app.toggleQueued(toSource(top))}
 									>
 										<QueueIcon queued={app.queued(top.uri)} />
@@ -162,7 +174,11 @@
 							<div class="flex items-end justify-between gap-2">
 								<h2 id="songs-title" class="text-2xl font-bold tracking-tight">Songs</h2>
 								{#if r.tracks.length > 4}
-									<Button variant="link" class="h-auto p-0 font-bold text-muted-foreground hover:text-foreground" onclick={() => (filter = 'tracks')}>
+									<Button
+										variant="link"
+										class="h-auto p-0 font-bold text-muted-foreground hover:text-foreground"
+										onclick={() => (filter = 'tracks')}
+									>
 										Show all
 									</Button>
 								{/if}
@@ -170,7 +186,9 @@
 							<ul class="flex flex-col">
 								{#each r.tracks.slice(0, 4) as t, i (t.uri + i)}<SongRow {t} />{/each}
 							</ul>
-							<p class="px-2 text-xs text-muted-foreground">Tap a song to play its album, or + to queue just the song.</p>
+							<p class="px-2 text-xs text-muted-foreground">
+								Tap a song to play its album, or + to queue just the song.
+							</p>
 						</section>
 					{/if}
 				</div>

@@ -11,12 +11,7 @@
 
 	const title = $derived(
 		app.auth === 'in'
-			? tabTitle(
-					app.status,
-					nowPlaying(app.status, app.now, app.statusReceivedAt),
-					app.takeoverIn,
-					!!app.statusError
-				)
+			? tabTitle(app.status, nowPlaying(app.status, app.now, app.statusReceivedAt), app.takeoverIn, !!app.statusError)
 			: 'ghostlistener'
 	);
 </script>

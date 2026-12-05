@@ -112,12 +112,12 @@ containers.
 
 ### Troubleshooting
 
-| Problem | What to do |
-| --- | --- |
-| The player isn't in Spotify's devices list | Pair from a phone or computer on the same Wi-Fi as the server, not a guest network. Both containers need `network_mode: host`, and the server must run Linux: Docker Desktop on Windows or macOS keeps the player off your network. A firewall must let mDNS (UDP port 5353) through. |
-| The dashboard says "Can't reach the player" | Run `docker compose logs soloist`. Check that `SOLOIST_API_KEY` is set and that both containers use host networking. |
-| A container stops right after it starts | Run `docker compose logs`. It names the wrong setting and how to fix it. |
-| Sign-in fails | The error page says why and what to do. The startup log prints the redirect URI your Spotify app must list. |
+| Problem                                     | What to do                                                                                                                                                                                                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The player isn't in Spotify's devices list  | Pair from a phone or computer on the same Wi-Fi as the server, not a guest network. Both containers need `network_mode: host`, and the server must run Linux: Docker Desktop on Windows or macOS keeps the player off your network. A firewall must let mDNS (UDP port 5353) through. |
+| The dashboard says "Can't reach the player" | Run `docker compose logs soloist`. Check that `SOLOIST_API_KEY` is set and that both containers use host networking.                                                                                                                                                                  |
+| A container stops right after it starts     | Run `docker compose logs`. It names the wrong setting and how to fix it.                                                                                                                                                                                                              |
+| Sign-in fails                               | The error page says why and what to do. The startup log prints the redirect URI your Spotify app must list.                                                                                                                                                                           |
 
 <h2 id="updates"><img src="docs/images/sections/updates.svg" alt="Updates" width="100%"></h2>
 
@@ -133,16 +133,16 @@ installs new releases automatically.
 
 <h2 id="configuration"><img src="docs/images/sections/configuration.svg" alt="Configuration" width="100%"></h2>
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `SPOTIFY_CLIENT_ID` | (required) | Client ID of your Spotify developer app. |
-| `GHOST_ALLOWED_USERS` | (required) | Spotify user IDs allowed to sign in, comma-separated. |
-| `GHOST_PORT` | `4467` | The dashboard's port. Register `http://127.0.0.1:<port>/callback` in your Spotify app when you change it. |
-| `GHOST_BASE_URL` | `http://127.0.0.1:<GHOST_PORT>` | Where the dashboard is reached. |
-| `GHOST_LISTEN` | `127.0.0.1:<GHOST_PORT>` | Address the dashboard listens on. |
-| `GHOST_POLL_SECONDS` | `20` | How often to ask Spotify what is playing. |
-| `SOLOIST_DEVICE_NAME` | `ghostlistener` | The player's name in Spotify's device list. Set it on the `soloist` service; ghostlistener reads it from the player. |
-| `GHOST_UPDATE_CHECK` | `true` | While the dashboard is open, check GitHub for a newer release and show it there. |
+| Variable              | Default                         | Meaning                                                                                                              |
+| --------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `SPOTIFY_CLIENT_ID`   | (required)                      | Client ID of your Spotify developer app.                                                                             |
+| `GHOST_ALLOWED_USERS` | (required)                      | Spotify user IDs allowed to sign in, comma-separated.                                                                |
+| `GHOST_PORT`          | `4467`                          | The dashboard's port. Register `http://127.0.0.1:<port>/callback` in your Spotify app when you change it.            |
+| `GHOST_BASE_URL`      | `http://127.0.0.1:<GHOST_PORT>` | Where the dashboard is reached.                                                                                      |
+| `GHOST_LISTEN`        | `127.0.0.1:<GHOST_PORT>`        | Address the dashboard listens on.                                                                                    |
+| `GHOST_POLL_SECONDS`  | `20`                            | How often to ask Spotify what is playing.                                                                            |
+| `SOLOIST_DEVICE_NAME` | `ghostlistener`                 | The player's name in Spotify's device list. Set it on the `soloist` service; ghostlistener reads it from the player. |
+| `GHOST_UPDATE_CHECK`  | `true`                          | While the dashboard is open, check GitHub for a newer release and show it there.                                     |
 
 The optional music connection in the account menu reads playlists the Web API
 won't return, such as other people's. It uses Spotify's private client

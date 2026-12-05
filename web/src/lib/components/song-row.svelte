@@ -31,7 +31,8 @@
 </script>
 
 <li
-	class="group relative grid items-center gap-3 rounded-md px-2 py-1.5 hover:bg-white/10 has-[button:focus-visible]:bg-white/10 {index !== undefined
+	class="group relative grid items-center gap-3 rounded-md px-2 py-1.5 hover:bg-white/10 has-[button:focus-visible]:bg-white/10 {index !==
+	undefined
 		? 'grid-cols-[1.5rem_minmax(0,1fr)_auto_auto]'
 		: 'grid-cols-[2.5rem_minmax(0,1fr)_auto_auto]'} {album
 		? 'sm:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,14rem)_auto_3rem]'
@@ -49,7 +50,10 @@
 	{:else}
 		<span class="pointer-events-none relative">
 			<Cover src={t.image} name={t.name} class="size-10" />
-			<span class="absolute inset-0 hidden place-items-center rounded-[4px] bg-black/60 group-hover:grid" aria-hidden="true">
+			<span
+				class="absolute inset-0 hidden place-items-center rounded-[4px] bg-black/60 group-hover:grid"
+				aria-hidden="true"
+			>
 				<PlayIcon class="size-4" fill="currentColor" />
 			</span>
 		</span>

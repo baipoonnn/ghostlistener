@@ -9,10 +9,10 @@ updates:
       include: scope
     groups:
       go:
-        patterns: ["*"]
+        patterns: ['*']
 
   - package-ecosystem: npm
-    directories: ["/", "/web"]
+    directories: ['/', '/web']
     schedule:
       interval: weekly
     commit-message:
@@ -20,15 +20,15 @@ updates:
       include: scope
     groups:
       npm:
-        patterns: ["*"]
+        patterns: ['*']
         update-types: [minor, patch]
     ignore:
       # svelte-check doesn't run on the TypeScript 7 compiler yet; move majors by hand.
       - dependency-name: typescript
-        update-types: ["version-update:semver-major"]
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: docker
-    directories: ["/", "/deploy/soloist"]
+    directories: ['/', '/deploy/soloist']
     schedule:
       interval: weekly
     commit-message:
@@ -37,7 +37,7 @@ updates:
     ignore:
       # Stay on Node LTS releases; odd majors never get long-term support.
       - dependency-name: node
-        update-types: ["version-update:semver-major"]
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
@@ -48,4 +48,4 @@ updates:
       include: scope
     groups:
       actions:
-        patterns: ["*"]
+        patterns: ['*']

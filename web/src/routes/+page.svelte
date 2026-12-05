@@ -29,7 +29,8 @@
 	let tourChecked = false;
 	$effect(() => {
 		const mode = app.status?.mode;
-		if (tourChecked || app.auth !== 'in' || !app.settings || !mode || mode === 'not_linked' || mode === 'player_down') return;
+		if (tourChecked || app.auth !== 'in' || !app.settings || !mode || mode === 'not_linked' || mode === 'player_down')
+			return;
 		tourChecked = true;
 		import('#lib/tour.js').then((t) => t.startTourOnce());
 	});
@@ -37,7 +38,9 @@
 
 {#if app.auth === 'out'}
 	<main class="grid min-h-dvh place-items-center bg-linear-to-b from-[#2a2a2a] to-background p-6">
-		<div class="flex w-full max-w-md flex-col items-center gap-8 rounded-lg bg-background px-8 py-12 text-center sm:px-12">
+		<div
+			class="flex w-full max-w-md flex-col items-center gap-8 rounded-lg bg-background px-8 py-12 text-center sm:px-12"
+		>
 			<img src={logo} alt="" class="size-16" />
 			<div class="flex flex-col gap-3">
 				<h1 class="text-3xl font-bold tracking-tight">Log in to ghostlistener</h1>
@@ -51,7 +54,10 @@
 {:else if app.auth === 'loading'}
 	<main class="grid min-h-dvh place-items-center bg-background p-6">
 		{#if app.statusError}
-			<div class="flex w-full max-w-md flex-col items-center gap-4 rounded-lg bg-card px-8 py-10 text-center" role="alert">
+			<div
+				class="flex w-full max-w-md flex-col items-center gap-4 rounded-lg bg-card px-8 py-10 text-center"
+				role="alert"
+			>
 				<img src={logo} alt="" class="size-12" />
 				<h1 class="text-xl font-bold tracking-tight">Can't reach ghostlistener</h1>
 				<p class="text-sm text-muted-foreground">{app.statusError}</p>
@@ -65,7 +71,11 @@
 	<div class="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] pb-2 bg-background">
 		<TopBar />
 		<div class="flex min-h-0 gap-2 lg:px-2">
-			<aside class="hidden w-[clamp(17rem,22vw,26rem)] flex-col rounded-lg bg-card lg:flex" aria-label="Your Library" data-tour="library">
+			<aside
+				class="hidden w-[clamp(17rem,22vw,26rem)] flex-col rounded-lg bg-card lg:flex"
+				aria-label="Your Library"
+				data-tour="library"
+			>
 				<LibraryPanel />
 			</aside>
 			<main bind:this={main} class="panel-scroll min-w-0 flex-1 bg-card lg:rounded-lg">
@@ -79,7 +89,10 @@
 					<HomeView />
 				{/if}
 			</main>
-			<aside class="panel-scroll hidden w-[clamp(18rem,22vw,26rem)] rounded-lg bg-card xl:block" aria-label="Now playing">
+			<aside
+				class="panel-scroll hidden w-[clamp(18rem,22vw,26rem)] rounded-lg bg-card xl:block"
+				aria-label="Now playing"
+			>
 				<NowPlayingPanel />
 			</aside>
 		</div>

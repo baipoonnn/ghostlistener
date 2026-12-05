@@ -70,11 +70,17 @@
 					{/each}
 				</ul>
 				{#if data.popular.length > 5}
-					<Button variant="link" class="h-auto self-start p-0 px-2 font-bold text-muted-foreground hover:text-foreground" onclick={() => (more = !more)}>
+					<Button
+						variant="link"
+						class="h-auto self-start p-0 px-2 font-bold text-muted-foreground hover:text-foreground"
+						onclick={() => (more = !more)}
+					>
 						{more ? 'Show less' : 'See more'}
 					</Button>
 				{/if}
-				<p class="px-2 text-xs text-muted-foreground">Ranked by Spotify search, since apps no longer get an artist's top tracks.</p>
+				<p class="px-2 text-xs text-muted-foreground">
+					Ranked by Spotify search, since apps no longer get an artist's top tracks.
+				</p>
 			</section>
 		{/if}
 		{@render shelf('albums-title', 'Albums', data.albums)}

@@ -22,8 +22,7 @@ export const LIKED_SONGS = 'Liked Songs';
 
 function sanitizeSource(s: Source): Source {
 	const name = Array.from(s.name).slice(0, MAX_NAME_RUNES).join('');
-	const image =
-		s.image && s.image.length <= MAX_IMAGE_LEN && s.image.startsWith('https://') ? s.image : undefined;
+	const image = s.image && s.image.length <= MAX_IMAGE_LEN && s.image.startsWith('https://') ? s.image : undefined;
 	const tracks = s.tracks && s.tracks > 0 ? s.tracks : undefined;
 	return { uri: s.uri, name, image, tracks };
 }
@@ -389,8 +388,7 @@ class App {
 
 	/** Moves a queue entry up (-1) or down (+1), without crossing the active playing entry. */
 	move(uri: string, by: number) {
-		const activeQueuedUri =
-			this.status?.mode === 'afk' && this.status.turn?.queued ? this.status.turn.uri : null;
+		const activeQueuedUri = this.status?.mode === 'afk' && this.status.turn?.queued ? this.status.turn.uri : null;
 		this.save((cur) => {
 			const q = (cur.queue ?? []).map(this.#compact);
 			const i = q.findIndex((s) => s.uri === uri);

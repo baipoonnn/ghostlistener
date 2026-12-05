@@ -90,24 +90,22 @@
 	</div>
 
 	<div class="flex flex-col gap-8" data-tour="stats">
-	{#await statsModule}
-		<Skeleton class="h-64 w-full rounded-lg" />
-	{:then { default: StatsSections }}
-		<StatsSections />
-	{:catch}
-		<div class="flex flex-col items-start gap-3 rounded-lg bg-white/5 p-4" role="alert">
-			<p class="text-sm text-muted-foreground">
-				Couldn't load listening stats. If ghostlistener was updated, reload the page.
-			</p>
-			<div class="flex flex-wrap gap-2">
-				<Button variant="secondary" size="sm" class="rounded-full" onclick={() => statsAttempt++}>
-					Try again
-				</Button>
-				<Button variant="secondary" size="sm" class="rounded-full" onclick={() => location.reload()}>
-					Reload page
-				</Button>
+		{#await statsModule}
+			<Skeleton class="h-64 w-full rounded-lg" />
+		{:then { default: StatsSections }}
+			<StatsSections />
+		{:catch}
+			<div class="flex flex-col items-start gap-3 rounded-lg bg-white/5 p-4" role="alert">
+				<p class="text-sm text-muted-foreground">
+					Couldn't load listening stats. If ghostlistener was updated, reload the page.
+				</p>
+				<div class="flex flex-wrap gap-2">
+					<Button variant="secondary" size="sm" class="rounded-full" onclick={() => statsAttempt++}>Try again</Button>
+					<Button variant="secondary" size="sm" class="rounded-full" onclick={() => location.reload()}>
+						Reload page
+					</Button>
+				</div>
 			</div>
-		</div>
-	{/await}
+		{/await}
 	</div>
 </div>
