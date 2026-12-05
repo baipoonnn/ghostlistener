@@ -42,7 +42,8 @@ func (s SoloistState) Position(now time.Time) int {
 // Soloist keeps a WebSocket open to Soloist's local API and reconnects on loss.
 // The API has no authentication, so it must only ever listen on loopback.
 type Soloist struct {
-	url string
+	url         string
+	baseBackoff time.Duration // optional test override; defaults to 1s
 
 	mu    sync.Mutex
 	conn  *websocket.Conn
@@ -59,14 +60,21 @@ func (s *Soloist) Snapshot() SoloistState {
 
 // Run connects and reads events until ctx ends, reconnecting with backoff.
 func (s *Soloist) Run(ctx context.Context) {
-	backoff := time.Second
+	base := s.baseBackoff
+	if base <= 0 {
+		base = time.Second
+	}
+	backoff := base
 	for ctx.Err() == nil {
-		err := s.session(ctx)
+		connected, err := s.session(ctx)
 		s.mu.Lock()
 		s.conn, s.state = nil, SoloistState{}
 		s.mu.Unlock()
 		if ctx.Err() != nil {
 			return
+		}
+		if connected {
+			backoff = base
 		}
 		slog.Warn("soloist connection lost", "err", err, "retry_in", backoff)
 		if !sleepCtx(ctx, backoff) {
@@ -76,12 +84,12 @@ func (s *Soloist) Run(ctx context.Context) {
 	}
 }
 
-func (s *Soloist) session(ctx context.Context) error {
+func (s *Soloist) session(ctx context.Context) (bool, error) {
 	dialCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	conn, _, err := websocket.Dial(dialCtx, s.url, nil)
 	cancel()
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer conn.CloseNow()
 	conn.SetReadLimit(1 << 20)
@@ -93,7 +101,7 @@ func (s *Soloist) session(ctx context.Context) error {
 	for {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
-			return err
+			return true, err
 		}
 		s.handle(ctx, data)
 	}
@@ -172,8 +180,12 @@ func (s *Soloist) handle(ctx context.Context, data []byte) {
 			}
 			st.Artists = strings.Join(names, ", ")
 		}
+		st.PositionMS, st.PositionAt, st.Speed = 0, time.Time{}, 0
 		if p := ev.Position; p != nil {
-			st.PositionMS, st.PositionAt, st.Speed = p.PositionMS, time.UnixMilli(p.TimestampMS), p.Speed
+			st.PositionMS, st.Speed = p.PositionMS, p.Speed
+			if p.TimestampMS > 0 {
+				st.PositionAt = time.UnixMilli(p.TimestampMS)
+			}
 		}
 		st.ContextURI = ""
 		if ev.Context != nil {
