@@ -14,7 +14,17 @@ import {
 
 const POLL_MS = 5000;
 const SEARCH_DELAY_MS = 300;
+const MAX_NAME_RUNES = 200;
+const MAX_IMAGE_LEN = 500;
 export const LIKED_SONGS = 'Liked Songs';
+
+function sanitizeSource(s: Source): Source {
+	const name = Array.from(s.name).slice(0, MAX_NAME_RUNES).join('');
+	const image =
+		s.image && s.image.length <= MAX_IMAGE_LEN && s.image.startsWith('https://') ? s.image : undefined;
+	const tracks = s.tracks && s.tracks > 0 ? s.tracks : undefined;
+	return { uri: s.uri, name, image, tracks };
+}
 
 /** "track", "album", "artist", "playlist", or "" for Liked Songs. */
 export function kindOf(uri: string) {
@@ -33,7 +43,7 @@ export const KIND_LABEL: Record<string, string> = {
 export function toSource(x: Playlist | SearchItem): Source {
 	const tracks = 'track_count' in x ? x.track_count : 'tracks' in x ? x.tracks : undefined;
 	const image = kindOf(x.uri) === 'track' ? ((x as SearchItem).album_image ?? x.image) : x.image;
-	return { uri: x.uri, name: x.name, image: image || undefined, tracks: tracks || undefined };
+	return sanitizeSource({ uri: x.uri, name: x.name, image, tracks });
 }
 
 function message(e: unknown) {
@@ -80,6 +90,16 @@ class App {
 		return { ...s, name: s.name || p?.name || (s.uri ? 'Untitled' : LIKED_SONGS), image: s.image || p?.image };
 	};
 
+	// Keep saved settings compact: clamp/validate fields and drop covers #fill can supply from the library.
+	#compact = (s: Source): Source => {
+		const clean = sanitizeSource(s);
+		const p = this.playlists?.find((pl) => pl.uri === clean.uri);
+		if (p?.image && (!clean.image || clean.image === p.image)) {
+			return { ...clean, image: undefined };
+		}
+		return clean;
+	};
+
 	/** What ghost plays from, on repeat: Spotify's "Playing from". */
 	context = $derived(this.#fill(this.settings?.context ?? { uri: '', name: LIKED_SONGS }));
 
@@ -113,12 +133,16 @@ class App {
 
 	setMode(mode: 'classic' | 'pool') {
 		if (mode === 'classic') return this.save({ mode }, 'Classic mode');
-		// What you picked in classic mode joins the pool, so nothing is lost.
-		const pool = [...this.pool];
-		for (const src of [this.context, ...this.queue]) {
-			if (src.uri && !pool.some((p) => p.uri === src.uri)) pool.push(src);
+		// What you picked in classic mode moves into the pool without duplicating the queue.
+		const pool = (this.settings?.pool ?? []).map(this.#compact);
+		const classic = [
+			...(this.settings?.context ? [this.settings.context] : []),
+			...(this.settings?.queue ?? [])
+		];
+		for (const src of classic) {
+			if (src.uri && !pool.some((p) => p.uri === src.uri)) pool.push(this.#compact(src));
 		}
-		this.save({ mode, pool: pool.slice(0, 50) }, 'Pool mode: ghost mixes every song in the pool');
+		this.save({ mode, pool: pool.slice(0, 50), queue: [] }, 'Pool mode: ghost mixes every song in the pool');
 	}
 
 	#guard(e: unknown, set: (msg: string) => void) {
@@ -221,29 +245,31 @@ class App {
 
 	/** Classic: plays from a new context and keeps the queue, as in Spotify. Pool: adds to the pool. */
 	play(src: Source, done = `Ghost will play ${src.name}`) {
-		if (this.pooled) return this.enqueue(src);
-		if (this.isContext(src.uri)) return;
-		this.save({ context: src }, done);
+		const clean = this.#compact(src);
+		if (this.pooled) return this.enqueue(clean);
+		if (this.isContext(clean.uri)) return;
+		this.save({ context: clean }, done);
 	}
 
 	enqueue(src: Source) {
-		const list = this.pooled ? this.pool : this.queue;
+		const clean = this.#compact(src);
+		const raw = (this.pooled ? this.settings?.pool : this.settings?.queue) ?? [];
 		const where = this.pooled ? 'the pool' : "ghost's queue";
-		if (list.some((s) => s.uri === src.uri)) {
-			toast.info(`${src.name} is already in ${where}`);
+		if (raw.some((s) => s.uri === clean.uri)) {
+			toast.info(`${clean.name} is already in ${where}`);
 			return;
 		}
-		if (list.length >= 50) {
+		if (raw.length >= 50) {
 			toast.error(`${this.pooled ? 'The pool' : 'The queue'} is full`, { description: 'It holds up to 50 entries.' });
 			return;
 		}
-		const next = [...list, src];
-		this.save(this.pooled ? { pool: next } : { queue: next }, `Added ${src.name} to ${where}`);
+		const next = [...raw.map(this.#compact), clean];
+		this.save(this.pooled ? { pool: next } : { queue: next }, `Added ${clean.name} to ${where}`);
 	}
 
 	dequeue(uri: string) {
-		if (this.pooled) this.save({ pool: this.pool.filter((s) => s.uri !== uri) });
-		else this.save({ queue: this.queue.filter((s) => s.uri !== uri) });
+		if (this.pooled) this.save({ pool: (this.settings?.pool ?? []).filter((s) => s.uri !== uri).map(this.#compact) });
+		else this.save({ queue: (this.settings?.queue ?? []).filter((s) => s.uri !== uri).map(this.#compact) });
 	}
 
 	clearQueue() {
@@ -253,7 +279,7 @@ class App {
 
 	/** Moves a queue entry up (-1) or down (+1). */
 	move(uri: string, by: number) {
-		const q = [...this.queue];
+		const q = (this.settings?.queue ?? []).map(this.#compact);
 		const i = q.findIndex((s) => s.uri === uri);
 		const j = i + by;
 		if (i < 0 || j < 0 || j >= q.length) return;
