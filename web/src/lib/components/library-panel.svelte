@@ -99,13 +99,18 @@
 		{/if}
 		{#each shown as p, i (`${p.uri}:${i}`)}
 			{@const chosen = app.isContext(p.uri)}
+			<!-- Chosen rows next to each other join into one band, so no corners notch between them. -->
+			{@const joinUp = chosen && i > 0 && app.isContext(shown[i - 1].uri)}
+			{@const joinDown = chosen && i < shown.length - 1 && app.isContext(shown[i + 1].uri)}
 			{@const queued = app.queued(p.uri)}
 			<li class="group relative flex items-center">
 				<button
 					type="button"
 					class="flex w-full items-center gap-3 rounded-md p-2 pr-12 text-left focus-visible:outline-2 {chosen
 						? 'bg-primary/16 hover:bg-primary/24 focus-visible:bg-primary/24'
-						: 'hover:bg-highlight focus-visible:bg-highlight'}"
+						: 'hover:bg-highlight focus-visible:bg-highlight'} {joinUp ? 'rounded-t-none' : ''} {joinDown
+						? 'rounded-b-none'
+						: ''}"
 					aria-current={chosen ? 'true' : undefined}
 					aria-label={p.uri && app.opensPlaylists ? `Open ${p.name}` : `Play ${p.name} with ghost`}
 					onclick={() => (p.uri && app.opensPlaylists ? app.open('playlist', p.uri) : app.play(toSource(p)))}
