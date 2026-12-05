@@ -27,5 +27,5 @@ COPY --from=go /out/ghostlistener /ghostlistener
 COPY --from=go --chown=nonroot:nonroot /out/data /data
 ENV GHOST_STATE_DIR=/data
 VOLUME /data
-EXPOSE 8080
+EXPOSE 4467
 ENTRYPOINT ["/ghostlistener"]

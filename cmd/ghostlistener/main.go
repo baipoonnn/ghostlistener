@@ -107,12 +107,12 @@ func formatListenError(addr string, err error) string {
 	switch {
 	case strings.Contains(low, "address already in use") || strings.Contains(low, "only one usage of each socket address"):
 		return fmt.Sprintf(
-			"Cannot start the web server on %s because that port is already in use.\nStop the other process using it or set GHOST_LISTEN to a free port (for example 127.0.0.1:8081).",
+			"Cannot start the web server on %s because that port is already in use.\nStop the other process using it, or set GHOST_PORT to a free port (for example 4468) and add http://127.0.0.1:<that port>/callback to your Spotify app's redirect URIs.",
 			addr,
 		)
 	case errors.Is(err, fs.ErrPermission) || strings.Contains(low, "permission denied") || strings.Contains(low, "access is denied"):
 		return fmt.Sprintf(
-			"Permission denied while binding to %s.\nPorts below 1024 require elevated privileges. Set GHOST_LISTEN to a port above 1024 (such as 127.0.0.1:8080) and put a reverse proxy in front of it.",
+			"Permission denied while binding to %s.\nPorts below 1024 require elevated privileges. Set GHOST_PORT to a port above 1024 (such as 4467) and put a reverse proxy in front of it.",
 			addr,
 		)
 	case strings.Contains(low, "cannot assign requested address") || strings.Contains(low, "requested address is not valid"):

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"strings"
 	"testing"
 )
@@ -129,10 +130,38 @@ func TestStartupErrorFormatting(t *testing.T) {
 	if got := formatStateError("/data", jsonErr); !strings.Contains(got, "state.json") {
 		t.Errorf("corrupt json state error = %q, want state.json mentioned", got)
 	}
-	if got := formatListenError("127.0.0.1:8080", errors.New("listen tcp 127.0.0.1:8080: bind: address already in use")); !strings.Contains(got, "GHOST_LISTEN") {
-		t.Errorf("in-use listen error = %q, want GHOST_LISTEN guidance", got)
+	if got := formatListenError("127.0.0.1:8080", errors.New("listen tcp 127.0.0.1:8080: bind: address already in use")); !strings.Contains(got, "GHOST_PORT") {
+		t.Errorf("in-use listen error = %q, want GHOST_PORT guidance", got)
 	}
 	if got := formatListenError("0.0.0.0:80", fs.ErrPermission); !strings.Contains(got, "1024") {
 		t.Errorf("privileged port error = %q, want 1024 guidance", got)
+	}
+}
+
+func TestGhostPort(t *testing.T) {
+	base := map[string]string{"SPOTIFY_CLIENT_ID": "cid", "GHOST_ALLOWED_USERS": "me"}
+	load := func(extra map[string]string) (Config, error) {
+		env := maps.Clone(base)
+		maps.Copy(env, extra)
+		return loadConfig(func(k string) string { return env[k] })
+	}
+
+	c, err := load(nil)
+	if err != nil || c.Listen != "127.0.0.1:4467" || c.BaseURL != "http://127.0.0.1:4467" {
+		t.Fatalf("default = %q %q %v, want port 4467", c.Listen, c.BaseURL, err)
+	}
+	c, err = load(map[string]string{"GHOST_PORT": "9123"})
+	if err != nil || c.Listen != "127.0.0.1:9123" || c.RedirectURI() != "http://127.0.0.1:9123/callback" {
+		t.Fatalf("GHOST_PORT=9123 gave %q %q %v", c.Listen, c.RedirectURI(), err)
+	}
+	// An explicit GHOST_LISTEN or GHOST_BASE_URL still wins.
+	c, err = load(map[string]string{"GHOST_PORT": "9123", "GHOST_LISTEN": "0.0.0.0:7000", "GHOST_BASE_URL": "https://ghost.example.com"})
+	if err != nil || c.Listen != "0.0.0.0:7000" || c.BaseURL != "https://ghost.example.com" {
+		t.Fatalf("explicit settings gave %q %q %v", c.Listen, c.BaseURL, err)
+	}
+	for _, bad := range []string{"0", "70000", "abc"} {
+		if _, err := load(map[string]string{"GHOST_PORT": bad}); err == nil || !strings.Contains(err.Error(), "GHOST_PORT") {
+			t.Errorf("GHOST_PORT=%q: err = %v, want a GHOST_PORT error", bad, err)
+		}
 	}
 }
