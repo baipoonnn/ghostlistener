@@ -9,7 +9,7 @@ import { Server, Smartphone } from 'lucide-astro';
 				How it shares your Spotify account
 			</h2>
 			<p class="mt-3.5 text-[1.05rem] text-zinc-400">
-				ghostlistener never fights your phone or computer for playback. Pick a step below to see what happens.
+				ghostlistener only plays when nothing else on your account is playing. Pick a step to see what happens.
 			</p>
 		</div>
 
@@ -151,8 +151,7 @@ import { Server, Smartphone } from 'lucide-astro';
 			</div>
 
 			<p id="handoff-caption" aria-live="off" class="mt-4 min-h-6 text-[0.9375rem] text-zinc-400">
-				As soon as you press play on your phone, laptop, or speaker, ghostlistener backs off and logs those songs under
-				your own listening.
+				Press play on any other device and ghostlistener pauses. Songs you play count as yours in the stats.
 			</p>
 			</div>
 		</div>
@@ -221,7 +220,7 @@ import { Server, Smartphone } from 'lucide-astro';
 			bridgeCounting: false,
 			bridgeNote: 'Ghost pauses right away',
 			caption:
-				'As soon as you press play on your phone, laptop, or speaker, ghostlistener pauses and logs those songs under your own listening.'
+				'Press play on any other device and ghostlistener pauses. Songs you play count as yours in the stats.'
 		},
 		wait: {
 			userMode: 'dim',
@@ -238,7 +237,7 @@ import { Server, Smartphone } from 'lucide-astro';
 			bridgeCounting: true,
 			bridgeNote: 'You choose how long to wait',
 			caption:
-				'When nothing is playing anywhere, ghostlistener waits a few minutes first so short pauses never trigger a takeover.'
+				"When nothing is playing, it waits out the grace period first, so pausing to answer the door doesn't start it."
 		},
 		ghost: {
 			userMode: 'dim',
@@ -250,12 +249,12 @@ import { Server, Smartphone } from 'lucide-astro';
 			userTrack: 'Nothing playing',
 			userSub: 'Press play anytime and ghost pauses',
 			ghostTrack: 'Night Bus Home',
-			ghostSub: 'Shuffled from your playlists · Silent output',
+			ghostSub: 'Shuffled from your playlists, no sound',
 			bridge: 'Ghost is playing',
 			bridgeCounting: false,
 			bridgeNote: 'Silent player on your server',
 			caption:
-				'Once the wait finishes, ghostlistener starts playing your chosen playlists silently on your server and tracks those plays separately.'
+				"After that it plays your picks on the server with the sound off, and counts those plays as ghost's."
 		}
 	};
 
