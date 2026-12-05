@@ -25,9 +25,11 @@
 	onMount(() => app.start());
 
 	// The first time someone signs in, walk them through the dashboard once it has loaded.
+	// While the player is unpaired or offline the controls are hidden, so wait for that too.
 	let tourChecked = false;
 	$effect(() => {
-		if (tourChecked || app.auth !== 'in' || !app.settings || !app.status || app.status.mode === 'not_linked') return;
+		const mode = app.status?.mode;
+		if (tourChecked || app.auth !== 'in' || !app.settings || !mode || mode === 'not_linked' || mode === 'player_down') return;
 		tourChecked = true;
 		import('#lib/tour.js').then((t) => t.startTourOnce());
 	});

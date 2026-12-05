@@ -94,7 +94,48 @@
 			<p class="text-sm text-muted-foreground">{copy.line}</p>
 		</div>
 
-		{#if status.mode === 'not_linked'}
+		{#if status.mode === 'player_down' && status.soloist.connected}
+			<div class="flex flex-col gap-4 rounded-lg bg-elevated p-4 text-sm">
+				<ol class="flex flex-col gap-3">
+					{#each ['Open Spotify on a phone or computer on the same Wi-Fi as the server.', 'Start any song, then tap the devices icon at the bottom of Now Playing.'] as step, i (i)}
+						<li class="flex gap-3">
+							<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight font-bold">{i + 1}</span>
+							{step}
+						</li>
+					{/each}
+					<li class="flex gap-3">
+						<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight font-bold">3</span>
+						<span>Pick <strong>{status.device_name}</strong>. This page moves on by itself once it's paired.</span>
+					</li>
+				</ol>
+				<div class="flex flex-col gap-2 border-t border-white/10 pt-3">
+					<h3 class="font-bold">{status.device_name} isn't in the list?</h3>
+					<ul class="flex list-disc flex-col gap-1.5 pl-5 text-muted-foreground">
+						<li>Use the same Wi-Fi as the server. Guest networks usually hide other devices.</li>
+						<li>The soloist container needs host networking (<code>network_mode: host</code>).</li>
+						<li>Docker Desktop on Windows or macOS keeps the player off your network, so phones never see it. Run it on Linux.</li>
+						<li>A firewall on the server can block discovery. Allow mDNS (UDP port 5353).</li>
+					</ul>
+				</div>
+			</div>
+		{:else if status.mode === 'player_down'}
+			<div class="flex flex-col gap-2.5 rounded-lg bg-elevated p-4 text-sm">
+				<h3 class="font-bold">If it stays offline, check your setup</h3>
+				<ol class="flex flex-col gap-2.5 text-muted-foreground">
+					{#each [
+						'Check that the soloist container is running. Its log says what went wrong: docker compose logs soloist',
+						'SOLOIST_API_KEY must be set on the soloist service.',
+						'Run both containers with host networking, or set SOLOIST_WS to the address of the Soloist WebSocket.',
+						'The host must be Linux x86_64, since Spotify only publishes Soloist for x86_64.'
+					] as step, i (i)}
+						<li class="flex gap-3">
+							<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight text-foreground font-bold">{i + 1}</span>
+							<span>{step}</span>
+						</li>
+					{/each}
+				</ol>
+			</div>
+		{:else if status.mode === 'not_linked'}
 			<Button size="pill" class="self-start" href="/login" data-sveltekit-reload>
 				Continue with Spotify
 			</Button>
@@ -142,42 +183,6 @@
 			<div class="flex flex-col items-start gap-2">
 				<p class="text-sm text-muted-foreground">Couldn't load your settings. {app.settingsError}</p>
 				<Button variant="secondary" size="sm" onclick={() => app.loadSettings()}>Try again</Button>
-			</div>
-		{/if}
-
-		{#if status.mode === 'player_down' && status.soloist.connected}
-			<div class="flex flex-col gap-3 rounded-lg bg-elevated p-4 text-sm">
-				<ol class="flex flex-col gap-3">
-					{#each ['Open Spotify on a phone or computer on the same network.', 'Tap the devices icon at the bottom of Now Playing.'] as step, i (i)}
-						<li class="flex gap-3">
-							<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight font-bold">{i + 1}</span>
-							{step}
-						</li>
-					{/each}
-					<li class="flex gap-3">
-						<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight font-bold">3</span>
-						<span>Pick <strong>{status.device_name}</strong>.</span>
-					</li>
-				</ol>
-				<p class="text-xs text-muted-foreground">
-					Not seeing it? Make sure your phone and server are on the same network and the soloist container uses host networking.
-				</p>
-			</div>
-		{:else if status.mode === 'player_down'}
-			<div class="flex flex-col gap-2.5 rounded-lg bg-elevated p-4 text-sm">
-				<h3 class="font-bold">If it stays offline, check your setup</h3>
-				<ol class="flex flex-col gap-2.5 text-muted-foreground">
-					{#each [
-						'Make sure the soloist container is running and check its logs. SOLOIST_API_KEY must be set.',
-						'Run both containers with host networking, or point SOLOIST_WS to Soloist\'s WebSocket address.',
-						'Confirm the host is Linux x86_64, since Spotify only publishes Soloist for x86_64.'
-					] as step, i (i)}
-						<li class="flex gap-3">
-							<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight text-foreground font-bold">{i + 1}</span>
-							<span>{step}</span>
-						</li>
-					{/each}
-				</ol>
 			</div>
 		{/if}
 
