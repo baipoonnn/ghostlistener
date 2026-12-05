@@ -40,6 +40,8 @@ export interface Status {
 	/** The private connection that reads any playlist. */
 	music: MusicStatus;
 	turn?: { uri: string; queued: boolean; pool: boolean; song: number; songs?: number };
+	/** A newer ghostlistener release than the one running. */
+	update?: { version: string; url: string };
 	updated_at: string;
 }
 

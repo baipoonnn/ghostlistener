@@ -6,11 +6,16 @@
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import XIcon from '@lucide/svelte/icons/x';
 	import UnlinkIcon from '@lucide/svelte/icons/unlink';
+	import CircleArrowUpIcon from '@lucide/svelte/icons/circle-arrow-up';
 	import { toast } from 'svelte-sonner';
 	import { app } from '#lib/app.svelte.js';
 	import { api, SignedOut } from '#lib/api.js';
 
 	const account = $derived(app.status?.account_id ?? '');
+	// The server only sends GitHub release links; check again before rendering one.
+	const update = $derived(
+		app.status?.update?.url.startsWith('https://github.com/') ? app.status.update : undefined
+	);
 
 	async function unlinkMusic() {
 		try {
@@ -88,6 +93,20 @@
 			</label>
 		</search>
 	</div>
+
+	{#if update}
+		<a
+			href={update.url}
+			target="_blank"
+			rel="noreferrer"
+			class="target flex h-12 shrink-0 items-center gap-2 rounded-full bg-elevated px-3 text-sm font-bold text-primary hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-foreground"
+			title="See what's new in {update.version}"
+		>
+			<CircleArrowUpIcon class="size-5 shrink-0" />
+			<span class="sr-only sm:not-sr-only">Update to {update.version}</span>
+			<span class="sr-only">(opens in a new tab)</span>
+		</a>
+	{/if}
 
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger>
