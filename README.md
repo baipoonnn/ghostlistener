@@ -96,6 +96,11 @@ client ID and create a Soloist API key.
    devices list and pick `ghostlistener` once. Soloist remembers the login.
 5. Open `http://127.0.0.1:8080`, sign in with Spotify and choose what to play.
 
+If a setting is wrong, the container stops and `docker compose logs` names the
+setting and how to fix it. The startup log also prints the redirect URI to
+register in your Spotify app. When sign-in fails, the page says why and lists
+the steps to fix it.
+
 On a headless server, reach the dashboard through an SSH tunnel
 (`ssh -L 8080:127.0.0.1:8080 your-server`), or put it behind an HTTPS reverse
 proxy, set `GHOST_BASE_URL` and register `<GHOST_BASE_URL>/callback` in your
