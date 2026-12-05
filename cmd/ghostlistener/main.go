@@ -36,8 +36,12 @@ func main() {
 	go sol.Run(ctx)
 	go music.Start(ctx)
 	go ctl.run(ctx)
+	upd := newUpdates()
+	if cfg.UpdateCheck && version != "dev" {
+		go upd.Run(ctx)
+	}
 
-	handler := routes(auth, &apiHandlers{store: store, api: api, ctl: ctl, music: music})
+	handler := routes(auth, &apiHandlers{store: store, api: api, ctl: ctl, music: music, updates: upd})
 	srv := newHTTPServer(cfg.Listen, handler)
 	go func() {
 		<-ctx.Done()
@@ -45,7 +49,7 @@ func main() {
 		defer cancel()
 		srv.Shutdown(sctx)
 	}()
-	slog.Info("ghostlistener listening", "addr", cfg.Listen, "url", cfg.BaseURL)
+	slog.Info("ghostlistener listening", "addr", cfg.Listen, "url", cfg.BaseURL, "version", version)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		slog.Error("http server stopped", "err", err)
 		os.Exit(1)
@@ -129,10 +133,11 @@ type Status struct {
 	AccountID        string       `json:"account_id,omitempty"`
 	PollSeconds      int          `json:"poll_seconds"`
 	LastError        string       `json:"last_error,omitempty"`
-	Turn             *TurnStatus  `json:"turn,omitempty"` // ghost's place in its queue
-	SettingsRev      int64        `json:"settings_rev"`   // changes when settings (or tokens) are saved
-	PlaysRev         int64        `json:"plays_rev"`      // changes when a play is logged
-	Music            MusicStatus  `json:"music"`          // the music connection
+	Turn             *TurnStatus  `json:"turn,omitempty"`   // ghost's place in its queue
+	SettingsRev      int64        `json:"settings_rev"`     // changes when settings (or tokens) are saved
+	PlaysRev         int64        `json:"plays_rev"`        // changes when a play is logged
+	Music            MusicStatus  `json:"music"`            // the music connection
+	Update           *Update      `json:"update,omitempty"` // a newer release, if any
 	UpdatedAt        time.Time    `json:"updated_at"`
 }
 

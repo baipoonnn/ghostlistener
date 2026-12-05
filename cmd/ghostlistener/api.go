@@ -82,10 +82,11 @@ func (src Source) validate() string {
 }
 
 type apiHandlers struct {
-	store *Store
-	api   *API
-	ctl   *controller
-	music *Music
+	store   *Store
+	api     *API
+	ctl     *controller
+	music   *Music
+	updates *updates
 
 	// Unbounded, but it only holds top tracks and artists ever shown.
 	art sync.Map // "track:<uri>" or "artist:<name>" -> artRef
@@ -132,6 +133,7 @@ func (h *apiHandlers) status(w http.ResponseWriter, r *http.Request) {
 	s := h.ctl.Status()
 	s.SettingsRev, s.PlaysRev = h.store.Revs()
 	s.Music = h.music.Status()
+	s.Update = h.updates.Latest()
 	writeJSON(w, http.StatusOK, s)
 }
 

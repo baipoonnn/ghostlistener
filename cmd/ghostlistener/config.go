@@ -21,6 +21,7 @@ type Config struct {
 	SoloistWS    string        // SOLOIST_WS: Soloist WebSocket URL
 	DeviceName   string        // SOLOIST_DEVICE_NAME: must match Soloist's --device-name
 	Poll         time.Duration // GHOST_POLL_SECONDS: how often to ask Spotify what is playing
+	UpdateCheck  bool          // GHOST_UPDATE_CHECK: ask GitHub once a day for a newer release
 }
 
 func (c Config) RedirectURI() string { return c.BaseURL + "/callback" }
@@ -74,6 +75,9 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		errs = append(errs, errors.New("GHOST_POLL_SECONDS must be a whole number, 5 or more"))
 	}
 	c.Poll = time.Duration(secs) * time.Second
+	if c.UpdateCheck, err = strconv.ParseBool(get("GHOST_UPDATE_CHECK", "true")); err != nil {
+		errs = append(errs, errors.New("GHOST_UPDATE_CHECK must be true or false"))
+	}
 	return c, errors.Join(errs...)
 }
 
