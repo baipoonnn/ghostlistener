@@ -52,7 +52,6 @@
     </li>
     <li><a href="#security">Security</a></li>
     <li><a href="#limits">Limits</a></li>
-    <li><a href="#roadmap">Roadmap</a></li>
     <li><a href="#contributing">Contributing</a></li>
     <li><a href="#license">License</a></li>
     <li><a href="#contact">Contact</a></li>
@@ -241,20 +240,6 @@ button on this repository, not in a public issue.
   it through Soloist's own API.
 * Spotify publishes no checksum or signature for Soloist builds, so the image
   trusts the HTTPS download from Spotify's CDN.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## Roadmap
-
-- [x] Take over playback after a grace period and step aside for other devices
-- [x] Dashboard with status, settings and listening stats
-- [x] Classic mode with a queue, and pool mode
-- [x] Docker image and Compose setup
-- [ ] Pairing guide on the dashboard for the first run
-- [ ] Quiet hours
-- [ ] Several linked accounts, each with its own Soloist, settings and stats
-
-See the [open issues][issues-url] for proposed features and known bugs.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
