@@ -14,15 +14,10 @@
 	const WAITS = [1, 5, 15, 30];
 
 	// The countdown ticks with app.now; nothing here is announced every second.
-	const now = $derived(app.now);
 
 	const status = $derived(app.status);
 	const settings = $derived(app.settings);
-	const left = $derived(
-		status
-			? Math.max(0, (status.starts_in_seconds ?? 0) - Math.max(0, now - app.statusReceivedAt) / 1000)
-			: 0
-	);
+	const left = $derived(app.takeoverIn);
 	const waits = $derived(
 		settings && !WAITS.includes(settings.grace_minutes)
 			? [...WAITS, settings.grace_minutes].sort((a, b) => a - b)
