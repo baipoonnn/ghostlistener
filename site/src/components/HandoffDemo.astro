@@ -1,0 +1,475 @@
+---
+import { Server, Smartphone } from 'lucide-astro';
+---
+
+<section id="how-it-works" class="border-t border-white/10 py-16 sm:py-28">
+	<div class="mx-auto w-[min(1100px,calc(100%-32px))]" data-reveal-group>
+		<div class="max-w-[60ch]" data-reveal>
+			<h2 class="text-[clamp(1.75rem,3.6vw,2.5rem)] leading-[1.12] font-extrabold text-white">
+				How it shares your Spotify account
+			</h2>
+			<p class="mt-3.5 text-[1.05rem] text-zinc-400">
+				ghostlistener never fights your phone or computer for playback. Pick a step below to see what happens.
+			</p>
+		</div>
+
+		<div id="handoff-demo" class="mt-10" data-reveal>
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div
+					role="tablist"
+					aria-label="How playback switches between you and ghost"
+					class="relative grid w-full grid-cols-3 rounded-full border border-white/10 bg-surface p-1 sm:inline-grid sm:w-auto"
+				>
+					<div
+						id="handoff-pill"
+						aria-hidden="true"
+						class="pointer-events-none absolute inset-1 rounded-full bg-white"
+					>
+					</div>
+					<button
+						type="button"
+						role="tab"
+						id="tab-user"
+						aria-controls="handoff-panel"
+						data-state="user"
+						aria-selected="true"
+						tabindex="0"
+						class="relative z-10 min-h-9 rounded-full pointer-coarse:min-h-11 px-3 text-xs font-semibold whitespace-nowrap text-zinc-400 transition-colors hover:text-white aria-selected:text-ink sm:px-5 sm:text-sm"
+					>
+						You press play
+					</button>
+					<button
+						type="button"
+						role="tab"
+						id="tab-wait"
+						aria-controls="handoff-panel"
+						data-state="wait"
+						aria-selected="false"
+						tabindex="-1"
+						class="relative z-10 min-h-9 rounded-full pointer-coarse:min-h-11 px-3 text-xs font-semibold whitespace-nowrap text-zinc-400 transition-colors hover:text-white aria-selected:text-ink sm:px-5 sm:text-sm"
+					>
+						You stop
+					</button>
+					<button
+						type="button"
+						role="tab"
+						id="tab-ghost"
+						aria-controls="handoff-panel"
+						data-state="ghost"
+						aria-selected="false"
+						tabindex="-1"
+						class="relative z-10 min-h-9 rounded-full pointer-coarse:min-h-11 px-3 text-xs font-semibold whitespace-nowrap text-zinc-400 transition-colors hover:text-white aria-selected:text-ink sm:px-5 sm:text-sm"
+					>
+						Ghost takes over
+					</button>
+				</div>
+
+				<button id="demo-toggle" type="button" hidden class="inline-flex min-h-9 items-center rounded-full border border-white/15 px-4 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-white/10 pointer-coarse:min-h-11">Pause</button>
+			</div>
+
+			<div id="handoff-panel" role="tabpanel" aria-labelledby="tab-user">
+			<div class="mt-6 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+				<div
+					id="slot-user"
+					data-active="user"
+					class="device-card is-animating flex flex-col justify-between gap-5 rounded-2xl border p-6"
+				>
+					<div class="flex items-center justify-between gap-3">
+						<span class="inline-flex items-center gap-2.5 text-base font-bold text-white">
+							<span class="grid size-8 place-items-center rounded-lg bg-white/[0.06] text-white" aria-hidden="true">
+								<Smartphone class="size-4" stroke-width={1.8} />
+							</span>
+							Your phone or computer
+						</span>
+						<span id="user-badge" class="inline-flex items-center gap-2 text-[0.8125rem] font-semibold text-white">
+							<span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+							<span id="user-status">Playing</span>
+						</span>
+					</div>
+
+					<div id="user-copy" class="flex flex-col gap-1">
+						<div id="user-track" class="text-lg font-bold text-white">Paper Lanterns</div>
+						<div id="user-sub" class="text-sm text-zinc-400">Playing on your phone</div>
+					</div>
+
+					<div class="flex flex-col gap-1.5">
+						<div class="h-1 overflow-hidden rounded-full bg-white/10">
+							<div id="user-progress" class="h-full w-full origin-left rounded-full bg-white" style="transform: scaleX(0.62)"></div>
+						</div>
+						<div class="flex justify-between text-[0.75rem] font-medium text-zinc-500 tabular-nums">
+							<span id="user-elapsed">1:58</span>
+							<span id="user-duration">3:12</span>
+						</div>
+					</div>
+				</div>
+
+				<div class="flex flex-row items-center justify-start gap-3 text-left lg:min-w-36 lg:flex-col lg:justify-center lg:text-center">
+					<span
+						id="bridge-pill"
+						class="rounded-full border border-white/10 bg-surface px-3.5 py-2 text-[0.8125rem] font-semibold text-zinc-300 tabular-nums transition-colors duration-300"
+					>
+						You are listening
+					</span>
+					<span id="bridge-note" class="text-[0.8125rem] leading-snug text-zinc-400 lg:max-w-[17ch]">
+						Ghost pauses right away
+					</span>
+				</div>
+
+				<div
+					id="slot-ghost"
+					data-active="dim"
+					class="device-card flex flex-col justify-between gap-5 rounded-2xl border p-6"
+				>
+					<div class="flex items-center justify-between gap-3">
+						<span class="inline-flex items-center gap-2.5 text-base font-bold text-white">
+							<span class="grid size-8 place-items-center rounded-lg bg-accent/15 text-accent-bright" aria-hidden="true">
+								<Server class="size-4" stroke-width={1.8} />
+							</span>
+							ghostlistener on Linux
+						</span>
+						<span id="ghost-badge" class="inline-flex items-center gap-2 text-[0.8125rem] font-semibold text-zinc-400">
+							<span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+							<span id="ghost-status">Paused</span>
+						</span>
+					</div>
+
+					<div id="ghost-copy" class="flex flex-col gap-1">
+						<div id="ghost-track" class="text-lg font-bold text-white">Not playing</div>
+						<div id="ghost-sub" class="text-sm text-zinc-400">Paused while you listen</div>
+					</div>
+
+					<div class="flex flex-col gap-1.5">
+						<div class="h-1 overflow-hidden rounded-full bg-white/10">
+							<div id="ghost-progress" class="h-full w-full origin-left scale-x-0 rounded-full bg-accent"></div>
+						</div>
+						<div class="flex justify-between text-[0.75rem] font-medium text-zinc-500 tabular-nums">
+							<span id="ghost-elapsed">0:00</span>
+							<span id="ghost-duration">3:34</span>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<p id="handoff-caption" aria-live="off" class="mt-4 min-h-6 text-[0.9375rem] text-zinc-400">
+				As soon as you press play on your phone, laptop, or speaker, ghostlistener backs off and logs those songs under
+				your own listening.
+			</p>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	import { animate, inView } from 'motion';
+
+	const demo = document.getElementById('handoff-demo');
+	const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('#handoff-demo [role="tab"]'));
+	const pill = document.getElementById('handoff-pill');
+	const toggle = document.getElementById('demo-toggle');
+	const panel = document.getElementById('handoff-panel');
+
+	const slotUser = document.getElementById('slot-user');
+	const slotGhost = document.getElementById('slot-ghost');
+	const userCopy = document.getElementById('user-copy');
+	const ghostCopy = document.getElementById('ghost-copy');
+	const userBadge = document.getElementById('user-badge');
+	const ghostBadge = document.getElementById('ghost-badge');
+	const userStatus = document.getElementById('user-status');
+	const ghostStatus = document.getElementById('ghost-status');
+	const userTrack = document.getElementById('user-track');
+	const userSub = document.getElementById('user-sub');
+	const ghostTrack = document.getElementById('ghost-track');
+	const ghostSub = document.getElementById('ghost-sub');
+	const userProgress = document.getElementById('user-progress');
+	const ghostProgress = document.getElementById('ghost-progress');
+	const userElapsedEl = document.getElementById('user-elapsed');
+	const userDurationEl = document.getElementById('user-duration');
+	const ghostElapsedEl = document.getElementById('ghost-elapsed');
+	const ghostDurationEl = document.getElementById('ghost-duration');
+	const bridgePill = document.getElementById('bridge-pill');
+	const bridgeNote = document.getElementById('bridge-note');
+	const caption = document.getElementById('handoff-caption');
+
+	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const ORDER = ['user', 'wait', 'ghost'] as const;
+	type StateKey = (typeof ORDER)[number];
+
+	let inViewport = false;
+	let userInteracted = false;
+	let currentState: StateKey = 'user';
+	let cycleTimer: number | null = null;
+	let tickTimer: number | null = null;
+	let countdownSecs = 300;
+	let userSecs = 118;
+	let ghostSecs = 115;
+	const USER_LEN = 192;
+	const GHOST_LEN = 214;
+
+	const STATES = {
+		user: {
+			userMode: 'user',
+			ghostMode: 'dim',
+			userLive: true,
+			ghostLive: false,
+			userStatus: 'Playing',
+			ghostStatus: 'Paused',
+			userTrack: 'Paper Lanterns',
+			userSub: 'Playing on your phone',
+			ghostTrack: 'Not playing',
+			ghostSub: 'Paused while you listen',
+			bridge: 'You are listening',
+			bridgeCounting: false,
+			bridgeNote: 'Ghost pauses right away',
+			caption:
+				'As soon as you press play on your phone, laptop, or speaker, ghostlistener pauses and logs those songs under your own listening.'
+		},
+		wait: {
+			userMode: 'dim',
+			ghostMode: 'neutral',
+			userLive: false,
+			ghostLive: false,
+			userStatus: 'Stopped',
+			ghostStatus: 'Waiting',
+			userTrack: 'Paper Lanterns',
+			userSub: 'Playback stopped',
+			ghostTrack: 'Up next: Night Bus Home',
+			ghostSub: 'Waiting 5 minutes before starting',
+			bridge: 'Waiting 05:00',
+			bridgeCounting: true,
+			bridgeNote: 'You choose how long to wait',
+			caption:
+				'When nothing is playing anywhere, ghostlistener waits a few minutes first so short pauses never trigger a takeover.'
+		},
+		ghost: {
+			userMode: 'dim',
+			ghostMode: 'ghost',
+			userLive: false,
+			ghostLive: true,
+			userStatus: 'Idle',
+			ghostStatus: 'Playing silently',
+			userTrack: 'Nothing playing',
+			userSub: 'Press play anytime and ghost pauses',
+			ghostTrack: 'Night Bus Home',
+			ghostSub: 'Shuffled from your playlists · Silent output',
+			bridge: 'Ghost is playing',
+			bridgeCounting: false,
+			bridgeNote: 'Silent player on your server',
+			caption:
+				'Once the wait finishes, ghostlistener starts playing your chosen playlists silently on your server and tracks those plays separately.'
+		}
+	};
+
+	function formatTime(secs: number, padMin = false) {
+		const m = Math.floor(secs / 60);
+		const s = secs % 60;
+		const mStr = padMin ? String(m).padStart(2, '0') : String(m);
+		return `${mStr}:${String(s).padStart(2, '0')}`;
+	}
+
+	function stopTick() {
+		if (tickTimer !== null) {
+			window.clearInterval(tickTimer);
+			tickTimer = null;
+		}
+	}
+
+	function renderProgress(immediate = false) {
+		const uRatio = currentState === 'ghost' ? 0 : userSecs / USER_LEN;
+		const gRatio = currentState === 'ghost' ? ghostSecs / GHOST_LEN : currentState === 'wait' ? 0.18 : 0;
+
+		if (userElapsedEl) userElapsedEl.textContent = currentState === 'ghost' ? '0:00' : formatTime(userSecs);
+		if (userDurationEl) userDurationEl.textContent = formatTime(USER_LEN);
+		if (ghostElapsedEl) ghostElapsedEl.textContent = currentState === 'ghost' ? formatTime(ghostSecs) : '0:00';
+		if (ghostDurationEl) ghostDurationEl.textContent = formatTime(GHOST_LEN);
+
+		if (userProgress) {
+			animate(
+				userProgress,
+				{ scaleX: uRatio },
+				immediate || reducedMotion ? { duration: 0 } : { duration: 0.45, ease: [0.16, 1, 0.3, 1] }
+			);
+		}
+		if (ghostProgress) {
+			animate(
+				ghostProgress,
+				{ scaleX: gRatio },
+				immediate || reducedMotion ? { duration: 0 } : { duration: 0.45, ease: [0.16, 1, 0.3, 1] }
+			);
+		}
+	}
+
+	function startTick() {
+		stopTick();
+		if (reducedMotion || !inViewport) return;
+		tickTimer = window.setInterval(() => {
+			if (!inViewport) return;
+			if (currentState === 'user') {
+				userSecs = userSecs + 1 < USER_LEN ? userSecs + 1 : 24;
+				renderProgress();
+			} else if (currentState === 'ghost') {
+				ghostSecs = ghostSecs + 1 < GHOST_LEN ? ghostSecs + 1 : 18;
+				renderProgress();
+			} else if (currentState === 'wait' && bridgePill) {
+				countdownSecs = countdownSecs > 1 ? countdownSecs - 1 : 299;
+				bridgePill.textContent = `Waiting ${formatTime(countdownSecs, true)}`;
+			}
+		}, 1000);
+	}
+
+	function syncEqualizers() {
+		const cfg = STATES[currentState];
+		slotUser?.classList.toggle('is-animating', cfg.userLive && inViewport);
+		slotGhost?.classList.toggle('is-animating', cfg.ghostLive && inViewport);
+	}
+
+	function movePill(target: HTMLElement, immediate: boolean) {
+		if (!pill) return;
+		// The pill spans the whole bar and is clipped down to the selected tab, so nothing is laid out again.
+		const left = target.offsetLeft - pill.offsetLeft;
+		const right = pill.offsetWidth - left - target.offsetWidth;
+		const clipPath = `inset(0px ${right}px 0px ${left}px round 999px)`;
+		if (immediate || reducedMotion) {
+			pill.style.clipPath = clipPath;
+			return;
+		}
+		animate(pill, { clipPath }, { duration: 0.42, ease: [0.16, 1, 0.3, 1] });
+	}
+
+	function applyState(stateKey: StateKey, immediate = false) {
+		const changed = stateKey !== currentState;
+		currentState = stateKey;
+		const cfg = STATES[stateKey];
+
+		for (const tab of tabs) {
+			const selected = tab.dataset.state === stateKey;
+			tab.setAttribute('aria-selected', String(selected));
+			tab.tabIndex = selected ? 0 : -1;
+			if (selected) {
+				movePill(tab, immediate);
+				panel?.setAttribute('aria-labelledby', tab.id);
+			}
+		}
+
+		slotUser?.setAttribute('data-active', cfg.userMode);
+		slotGhost?.setAttribute('data-active', cfg.ghostMode);
+		syncEqualizers();
+
+		if (userBadge) {
+			userBadge.className = `inline-flex items-center gap-2 text-[0.8125rem] font-semibold ${
+				cfg.userLive ? 'text-white' : 'text-zinc-400'
+			}`;
+		}
+		if (ghostBadge) {
+			ghostBadge.className = `inline-flex items-center gap-2 text-[0.8125rem] font-semibold ${
+				cfg.ghostLive ? 'text-accent-bright' : 'text-zinc-400'
+			}`;
+		}
+
+		if (userStatus) userStatus.textContent = cfg.userStatus;
+		if (ghostStatus) ghostStatus.textContent = cfg.ghostStatus;
+		if (userTrack) userTrack.textContent = cfg.userTrack;
+		if (userSub) userSub.textContent = cfg.userSub;
+		if (ghostTrack) ghostTrack.textContent = cfg.ghostTrack;
+		if (ghostSub) ghostSub.textContent = cfg.ghostSub;
+		if (bridgeNote) bridgeNote.textContent = cfg.bridgeNote;
+		if (caption) caption.textContent = cfg.caption;
+
+		if (bridgePill) {
+			if (stateKey === 'wait') {
+				countdownSecs = 299;
+				bridgePill.textContent = `Waiting ${formatTime(countdownSecs, true)}`;
+			} else {
+				bridgePill.textContent = cfg.bridge;
+			}
+			bridgePill.className = cfg.bridgeCounting
+				? 'rounded-full border border-accent/50 bg-accent/15 px-3.5 py-2 text-[0.8125rem] font-semibold text-accent-bright tabular-nums transition-colors duration-300'
+				: 'rounded-full border border-white/10 bg-surface px-3.5 py-2 text-[0.8125rem] font-semibold text-zinc-300 tabular-nums transition-colors duration-300';
+		}
+
+		if (!immediate && changed && !reducedMotion) {
+			if (userCopy) animate(userCopy, { opacity: [0.4, 1], y: [5, 0] }, { duration: 0.28, ease: [0.16, 1, 0.3, 1] });
+			if (ghostCopy) animate(ghostCopy, { opacity: [0.4, 1], y: [5, 0] }, { duration: 0.28, ease: [0.16, 1, 0.3, 1] });
+			if (bridgePill) animate(bridgePill, { scale: [0.94, 1] }, { type: 'spring', stiffness: 450, damping: 28 });
+		}
+
+		renderProgress(immediate);
+		startTick();
+	}
+
+	function stopAutoCycle() {
+		if (cycleTimer !== null) {
+			window.clearInterval(cycleTimer);
+			cycleTimer = null;
+		}
+	}
+
+	let paused = false;
+
+	function startAutoCycle() {
+		if (reducedMotion || userInteracted || paused || cycleTimer !== null) return;
+		if (toggle) toggle.hidden = false;
+		cycleTimer = window.setInterval(() => {
+			if (!inViewport || userInteracted) return;
+			const next = ORDER[(ORDER.indexOf(currentState) + 1) % ORDER.length];
+			applyState(next);
+		}, 4200);
+	}
+
+	function handleManualSelect(key: StateKey) {
+		userInteracted = true;
+		stopAutoCycle();
+		if (toggle) toggle.hidden = true;
+		// Announce changes only once the visitor is driving, never while it plays on its own.
+		caption?.setAttribute('aria-live', 'polite');
+		applyState(key);
+	}
+
+	for (const tab of tabs) {
+		tab.addEventListener('click', () => {
+			const key = tab.dataset.state as StateKey | undefined;
+			if (key) handleManualSelect(key);
+		});
+		tab.addEventListener('keydown', (event) => {
+			const i = tabs.indexOf(tab);
+			const step: Record<string, number> = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 };
+			if (!(event.key in step)) return;
+			event.preventDefault();
+			const next = tabs[(step[event.key] + tabs.length) % tabs.length];
+			const key = next.dataset.state as StateKey | undefined;
+			if (key) {
+				handleManualSelect(key);
+				next.focus();
+			}
+		});
+	}
+
+	toggle?.addEventListener('click', () => {
+		paused = !paused;
+		toggle.textContent = paused ? 'Play' : 'Pause';
+		if (paused) stopAutoCycle();
+		else startAutoCycle();
+	});
+
+	if (demo) {
+		inView(demo, () => {
+			inViewport = true;
+			syncEqualizers();
+			startTick();
+			startAutoCycle();
+			return () => {
+				inViewport = false;
+				syncEqualizers();
+				stopTick();
+				stopAutoCycle();
+			};
+		});
+	}
+
+	applyState('user', true);
+	const resyncPill = () => {
+		const active = tabs.find((t) => t.dataset.state === currentState);
+		if (active) movePill(active, true);
+	};
+	window.addEventListener('resize', resyncPill, { passive: true });
+	document.fonts?.ready.then(resyncPill);
+</script>
