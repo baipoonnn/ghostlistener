@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 )
@@ -77,6 +78,20 @@ type State struct {
 	Music      *MusicCreds `json:"music,omitempty"` // the music connection's login
 }
 
+func (s State) clone() State {
+	out := s
+	out.SessionKey = slices.Clone(s.SessionKey)
+	out.Settings.Queue = slices.Clone(s.Settings.Queue)
+	out.Settings.Pool = slices.Clone(s.Settings.Pool)
+	out.Settings.Sources = slices.Clone(s.Settings.Sources)
+	if s.Music != nil {
+		mc := *s.Music
+		mc.Data = slices.Clone(s.Music.Data)
+		out.Music = &mc
+	}
+	return out
+}
+
 // Play is one track seen playing, on any of the user's devices.
 type Play struct {
 	StartedAt  time.Time `json:"started_at"`
@@ -127,7 +142,7 @@ func openStore(dir string) (*Store, error) {
 	if len(s.st.SessionKey) == 0 {
 		s.st.SessionKey = make([]byte, 32)
 		rand.Read(s.st.SessionKey)
-		if err := s.save(); err != nil {
+		if err := s.saveState(s.st); err != nil {
 			return nil, err
 		}
 	}
@@ -139,29 +154,67 @@ func (s *Store) statePath() string { return filepath.Join(s.dir, "state.json") }
 func (s *Store) Get() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.st
+	return s.st.clone()
 }
 
 // Update changes the state and writes it to disk before returning.
+// If writing to disk fails, in-memory state and rev remain unchanged.
 func (s *Store) Update(fn func(*State)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	fn(&s.st)
+	next := s.st.clone()
+	fn(&next)
+	if err := s.saveState(next); err != nil {
+		return err
+	}
+	s.st = next
 	s.rev++
-	return s.save()
+	return nil
 }
 
-// save writes to a temp file and renames it, so a crash never leaves half a file.
-func (s *Store) save() error {
-	b, err := json.MarshalIndent(s.st, "", "  ")
+// saveState writes st to a synced temp file and renames it, so a crash never leaves half a file.
+func (s *Store) saveState(st State) error {
+	b, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp := s.statePath() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	return writeFileAtomic(s.statePath(), b, 0o600)
+}
+
+// writeFileAtomic writes data to a unique temp file in path's directory, syncs
+// it to disk, and atomically renames it into place.
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.statePath())
+	tmp := f.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			os.Remove(tmp)
+		}
+	}()
+	if err := f.Chmod(perm); err != nil {
+		f.Close()
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }
 
 func (s *Store) AppendPlay(p Play) error {

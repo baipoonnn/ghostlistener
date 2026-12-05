@@ -220,7 +220,9 @@ func (h *apiHandlers) playlists(w http.ResponseWriter, r *http.Request) {
 		out = append(out, o)
 	}
 	if b, err := json.Marshal(out); err == nil {
-		os.WriteFile(cache, b, 0o600)
+		if err := writeFileAtomic(cache, b, 0o600); err != nil {
+			slog.Warn("saving playlist cache failed", "err", err)
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
