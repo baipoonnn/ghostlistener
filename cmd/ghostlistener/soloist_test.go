@@ -124,3 +124,17 @@ func TestSoloistRunResetsBackoffAfterConnect(t *testing.T) {
 		t.Fatalf("backoff did not reset after connect: gapAfterFailures=%v, gapAfterConnect=%v", gapAfterFailures, gapAfterConnect)
 	}
 }
+
+func TestSoloistReportsItsDeviceName(t *testing.T) {
+	s := newSoloist("")
+	// What Soloist sends first on connect, before anyone has paired it.
+	s.handle(context.Background(), []byte(`{"type":"auth_state","logged_in":false,"is_active":false,"device_name":"living-room"}`))
+	if got := s.Snapshot().DeviceName; got != "living-room" {
+		t.Fatalf("DeviceName = %q, want living-room", got)
+	}
+	// Later events without the field keep the name.
+	s.handle(context.Background(), []byte(`{"type":"playback_state","status":"paused"}`))
+	if got := s.Snapshot().DeviceName; got != "living-room" {
+		t.Fatalf("DeviceName after playback_state = %q, want living-room", got)
+	}
+}

@@ -20,7 +20,7 @@ type Config struct {
 	StateDir     string        // GHOST_STATE_DIR: tokens, settings and play log
 	AllowedUsers []string      // GHOST_ALLOWED_USERS: Spotify user IDs allowed to sign in
 	SoloistWS    string        // SOLOIST_WS: Soloist WebSocket URL
-	DeviceName   string        // SOLOIST_DEVICE_NAME: must match Soloist's --device-name
+	DeviceName   string        // SOLOIST_DEVICE_NAME: fallback until Soloist reports its own name
 	Poll         time.Duration // GHOST_POLL_SECONDS: how often to ask Spotify what is playing
 	UpdateCheck  bool          // GHOST_UPDATE_CHECK: check GitHub for a newer release while the dashboard is open
 }

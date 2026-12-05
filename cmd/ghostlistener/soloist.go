@@ -29,6 +29,7 @@ type SoloistState struct {
 	Repeat     string    `json:"repeat"`        // off, context, track; "" until known
 	Smart      bool      `json:"smart_shuffle"` // Smart Shuffle, set from a phone
 	ContextURI string    `json:"context_uri"`   // what Soloist plays from
+	DeviceName string    `json:"device_name"`   // Soloist's name in Spotify; "" until it says
 }
 
 // Position estimates the current playback position from the last report.
@@ -129,12 +130,14 @@ type wsEntity struct {
 }
 
 type wsEvent struct {
-	Type     string    `json:"type"`
-	LoggedIn *bool     `json:"logged_in"`
-	IsActive *bool     `json:"is_active"`
-	Status   string    `json:"status"`
-	Item     *wsEntity `json:"item"`
-	Context  *struct {
+	Type     string `json:"type"`
+	LoggedIn *bool  `json:"logged_in"`
+	IsActive *bool  `json:"is_active"`
+	// Soloist sends its --device-name with auth_state on connect.
+	DeviceName string    `json:"device_name"`
+	Status     string    `json:"status"`
+	Item       *wsEntity `json:"item"`
+	Context    *struct {
 		URI string `json:"uri"`
 	} `json:"context"`
 	Position *struct {
@@ -165,6 +168,9 @@ func (s *Soloist) handle(ctx context.Context, data []byte) {
 	}
 	if ev.IsActive != nil {
 		st.Active = *ev.IsActive
+	}
+	if ev.DeviceName != "" {
+		st.DeviceName = ev.DeviceName
 	}
 	switch ev.Type {
 	case "playback_state":

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -269,9 +270,12 @@ func (c *controller) opTimeout() time.Duration {
 func (c *controller) tick(ctx context.Context) {
 	now := time.Now()
 	st := c.store.Get()
+	ours := c.sol.Snapshot()
+	// Soloist reports its own name; the setting only covers the moment before it does.
+	ourName := cmp.Or(ours.DeviceName, c.cfg.DeviceName)
 	s := Status{
-		Ours:        c.sol.Snapshot(),
-		OurName:     c.cfg.DeviceName,
+		Ours:        ours,
+		OurName:     ourName,
 		AccountID:   st.UserID,
 		PollSeconds: int(c.cfg.Poll.Seconds()),
 		UpdatedAt:   now,
@@ -294,7 +298,7 @@ func (c *controller) tick(ctx context.Context) {
 		s.LastError = friendlyError(err)
 		slog.Warn("reading player state failed", "err", err)
 	} else {
-		if p := c.tr.observe(now, remote, c.cfg.DeviceName); p != nil {
+		if p := c.tr.observe(now, remote, ourName); p != nil {
 			if err := c.store.AppendPlay(*p); err != nil {
 				slog.Error("saving play failed", "err", err)
 			}
@@ -316,7 +320,7 @@ func (c *controller) tick(ctx context.Context) {
 	c.mu.Lock()
 	d := decide(Observation{
 		Now: now, Settings: st.Settings, Remote: remote, RemoteErr: err != nil,
-		Ours: s.Ours, OurDevice: c.cfg.DeviceName,
+		Ours: s.Ours, OurDevice: ourName,
 	}, &c.mem)
 	c.mu.Unlock()
 	s.Mode, s.StartsIn = d.Mode, int(d.StartsIn.Seconds())
