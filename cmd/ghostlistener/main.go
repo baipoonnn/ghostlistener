@@ -264,7 +264,13 @@ func (c *controller) tick(ctx context.Context) {
 	if d.Mode == ModeAFK && c.started && !startedNow {
 		c.advance(ctx, st, &s, now)
 	}
-	if c.started {
+	if d.Mode != ModeAFK && d.Mode != ModeUnknown && !startedNow {
+		c.started = false
+		c.turn = turn{}
+		c.upNext = nil
+		c.fixedMix = false
+	}
+	if d.Mode == ModeAFK && c.started {
 		s.Turn = &TurnStatus{URI: c.turn.Src.URI, Queued: c.turn.Queued, Song: max(c.turn.Songs, 0)}
 		if c.turn.Queued {
 			s.Turn.Songs = budget(c.turn.Src)
@@ -282,22 +288,26 @@ func (c *controller) advance(ctx context.Context, st State, s *Status, now time.
 	// Only the dashboard decides how ghost plays: undo shuffle, Smart Shuffle
 	// or repeat changes made from a phone. Plain shuffle also ends Smart Shuffle.
 	if o := s.Ours; o.Repeat != "" {
-		wrongMix := o.Shuffle != mix(set) || o.Smart
-		if wrongMix && c.fixedMix {
-			// Soloist can ignore shuffle-on once shuffle was turned off mid-
-			// playlist (seen live); playing the source again applies it.
-			c.fixedMix = false
-			if err := c.start(ctx, st.UserID, set, c.turn); err != nil {
-				s.LastError = "shuffle: " + err.Error()
+		if c.turn.Track == "" {
+			wrongMix := o.Shuffle != mix(set) || o.Smart
+			if wrongMix && c.fixedMix {
+				// Soloist can ignore shuffle-on once shuffle was turned off mid-
+				// playlist (seen live); playing the source again applies it.
+				c.fixedMix = false
+				if err := c.start(ctx, st.UserID, set, c.turn); err != nil {
+					s.LastError = "shuffle: " + err.Error()
+				}
+				return
 			}
-			return
+			if wrongMix {
+				opCtx, opCancel := context.WithTimeout(ctx, c.opTimeout())
+				c.sol.SetShuffle(opCtx, mix(set))
+				opCancel()
+			}
+			c.fixedMix = wrongMix
+		} else {
+			c.fixedMix = false
 		}
-		if wrongMix {
-			opCtx, opCancel := context.WithTimeout(ctx, c.opTimeout())
-			c.sol.SetShuffle(opCtx, mix(set))
-			opCancel()
-		}
-		c.fixedMix = wrongMix
 		if o.Repeat != "context" {
 			opCtx, opCancel := context.WithTimeout(ctx, c.opTimeout())
 			c.sol.Repeat(opCtx)

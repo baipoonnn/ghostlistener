@@ -175,3 +175,76 @@ func TestAdvanceMixGuardsSameTrackPromotion(t *testing.T) {
 		t.Fatalf("tick 3: turn not reset for promoted track: %+v", ctl.turn)
 	}
 }
+
+func TestControllerClearsTurnOffAFKAndSkipsWrongMixForMixedPool(t *testing.T) {
+	store, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Update(func(s *State) {
+		s.UserID = "alice"
+		s.Token = Token{Access: "a", Refresh: "r", Expiry: time.Now().Add(time.Hour)}
+		s.Settings = Settings{Enabled: false, GraceMinutes: 5}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{ClientID: "cid", BaseURL: "http://127.0.0.1:8080", AllowedUsers: []string{"alice"}, Poll: 10 * time.Second}
+	api := newAPI(cfg, store)
+	api.http = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusNoContent, Body: http.NoBody}, nil
+	})}
+	sol := newSoloist("ws://127.0.0.1:3679")
+	sol.mu.Lock()
+	sol.state = SoloistState{Connected: true, LoggedIn: true}
+	sol.mu.Unlock()
+
+	src := Source{URI: "spotify:playlist:p1", Name: "P1"}
+	ctl := &controller{
+		cfg:     cfg,
+		store:   store,
+		api:     api,
+		sol:     sol,
+		started: true,
+		turn:    turn{Src: src, Pool: true, Track: "spotify:track:t1", Songs: 1},
+		upNext:  &turn{Src: src, Pool: true, Track: "spotify:track:t2"},
+	}
+	ctl.tick(context.Background())
+	if st := ctl.Status(); st.Mode != ModeOff || st.Turn != nil {
+		t.Fatalf("off-AFK status = (mode=%q, turn=%+v), want (%q, nil)", st.Mode, st.Turn, ModeOff)
+	}
+	if ctl.started || ctl.upNext != nil {
+		t.Fatalf("off-AFK did not clear controller state: started=%v upNext=%v", ctl.started, ctl.upNext)
+	}
+
+	// Mixed-pool advance must skip wrongMix shuffle-retry (which would restart the song).
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	st := State{
+		UserID:   "alice",
+		Settings: Settings{Enabled: true, Mode: "pool", Pool: []Source{src}},
+	}
+	ctl2 := &controller{
+		cfg:      cfg,
+		sol:      newSoloist("ws://127.0.0.1:3679"), // disconnected; c.start would fail & set s.LastError
+		started:  true,
+		fixedMix: true,
+		turn:     turn{Src: src, Pool: true, Track: "spotify:track:t1"},
+		upNext:   &turn{Src: src, Pool: true, Track: "spotify:track:t2"},
+	}
+	s := Status{Ours: SoloistState{
+		Status:     "playing",
+		TrackURI:   "spotify:track:t1",
+		PositionMS: 10_000,
+		Shuffle:    false, // differs from mix(set)==true
+		Repeat:     "context",
+	}}
+	ctl2.advance(context.Background(), st, &s, now)
+	if s.LastError != "" {
+		t.Fatalf("mixed-pool advance unexpectedly ran shuffle restart: err=%q", s.LastError)
+	}
+	if ctl2.fixedMix {
+		t.Fatal("expected fixedMix to be cleared in mixed-pool mode")
+	}
+	if ctl2.turn.Songs != 1 {
+		t.Fatalf("expected advanceMix to still count current song, got songs=%d", ctl2.turn.Songs)
+	}
+}
