@@ -25,7 +25,7 @@ const repoURL = "https://github.com/baipoonnn/ghostlistener"
 const latestReleaseURL = repoURL + "/releases/latest"
 
 // checkEvery is how stale the answer may get while the dashboard is open.
-const checkEvery = 10 * time.Minute
+const checkEvery = time.Minute
 
 // releaseURL is the release notes page for a version, or "" for a build
 // that isn't a release.
