@@ -70,6 +70,8 @@ client ID and create a Soloist API key.
        image: ghcr.io/baipoonnn/ghostlistener-soloist:latest
        network_mode: host
        environment:
+         # Create one in your Spotify app on the developer dashboard.
+         SOLOIST_API_KEY: your-soloist-api-key
          SOLOIST_DEVICE_NAME: ghostlistener
        volumes:
          - soloist-data:/data
@@ -80,23 +82,18 @@ client ID and create a Soloist API key.
      soloist-data:
    ```
 
-2. Fill in `SPOTIFY_CLIENT_ID`, and set `GHOST_ALLOWED_USERS` to your Spotify
-   user ID (the "Username" on your Spotify account page).
-3. Store the Soloist API key. The command asks for it:
-
-   ```sh
-   docker compose run --rm soloist setup-key
-   ```
-
-4. Start it:
+2. Fill in `SPOTIFY_CLIENT_ID` and `SOLOIST_API_KEY`, and set
+   `GHOST_ALLOWED_USERS` to your Spotify user ID (the "Username" on your
+   Spotify account page).
+3. Start it:
 
    ```sh
    docker compose up -d
    ```
 
-5. In the Spotify app on a phone or computer on the same network, open the
+4. In the Spotify app on a phone or computer on the same network, open the
    devices list and pick `ghostlistener` once. Soloist remembers the login.
-6. Open `http://127.0.0.1:8080`, sign in with Spotify and choose what to play.
+5. Open `http://127.0.0.1:8080`, sign in with Spotify and choose what to play.
 
 On a headless server, reach the dashboard through an SSH tunnel
 (`ssh -L 8080:127.0.0.1:8080 your-server`), or put it behind an HTTPS reverse
