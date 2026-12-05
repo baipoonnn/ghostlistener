@@ -21,10 +21,6 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 )
 
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
 func newTestSpclient(t *testing.T, rt http.RoundTripper) *spclient.Spclient {
 	t.Helper()
 	hc := &http.Client{Transport: rt}
