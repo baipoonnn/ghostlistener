@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"log/slog"
+	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -58,10 +60,27 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		u.Scheme = strings.ToLower(u.Scheme)
 		c.BaseURL = strings.TrimRight(u.String(), "/")
 	}
+	if u, err := url.Parse(c.SoloistWS); err != nil || (u.Scheme != "ws" && u.Scheme != "wss") || u.Host == "" {
+		errs = append(errs, fmt.Errorf("SOLOIST_WS %q must be a ws(s) URL", c.SoloistWS))
+	} else {
+		u.Scheme = strings.ToLower(u.Scheme)
+		c.SoloistWS = u.String()
+		if u.Scheme == "ws" && !isLoopbackHost(u.Hostname()) {
+			slog.Warn("SOLOIST_WS uses unencrypted ws:// on a non-loopback host", "url", c.SoloistWS)
+		}
+	}
 	secs, err := strconv.Atoi(get("GHOST_POLL_SECONDS", "20"))
 	if err != nil || secs < 5 {
 		errs = append(errs, errors.New("GHOST_POLL_SECONDS must be a whole number, 5 or more"))
 	}
 	c.Poll = time.Duration(secs) * time.Second
 	return c, errors.Join(errs...)
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
