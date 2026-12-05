@@ -1,0 +1,294 @@
+---
+import { Check, Shuffle, VolumeX, X } from 'lucide-astro';
+
+// Made-up week for the stats tile: day label, hours you played, hours ghost played.
+const week = [
+	{ day: 'Mon', you: 2, ghost: 9 },
+	{ day: 'Tue', you: 3.5, ghost: 7 },
+	{ day: 'Wed', you: 1, ghost: 11 },
+	{ day: 'Thu', you: 4, ghost: 6 },
+	{ day: 'Fri', you: 2.5, ghost: 8.5 },
+	{ day: 'Sat', you: 6, ghost: 4 },
+	{ day: 'Sun', you: 5, ghost: 5 }
+];
+// Measured on the owner's server: the Go service, and Soloist with its PulseAudio sink.
+const ram = [
+	{ name: 'ghostlistener', mb: 30 },
+	{ name: 'Soloist player', mb: 90 }
+];
+const max = Math.max(...week.map((d) => d.you + d.ghost));
+const tile = 'bento-tile relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface';
+const title = 'text-[clamp(1.35rem,2.2vw,1.75rem)] leading-tight font-extrabold text-white';
+const body = 'mt-2 text-[0.9375rem] leading-relaxed text-zinc-400';
+const stage = 'mt-auto px-6 pb-6 sm:px-8 sm:pb-8';
+---
+
+<section id="features" class="border-t border-white/10 py-16 sm:py-28">
+	<div class="mx-auto w-[min(1100px,calc(100%-32px))]" data-reveal-group>
+		<div class="max-w-[60ch]" data-reveal>
+			<h2 class="text-[clamp(2rem,4.6vw,3.25rem)] leading-[1.05] font-extrabold text-white">
+				Set it up once.<br /><span class="text-accent-bright">Ghost does the rest.</span>
+			</h2>
+		</div>
+
+		<div id="bento-grid" class="mt-12 grid grid-cols-1 gap-4 md:grid-cols-6">
+			<!-- Pauses when you play -->
+			<article class={`${tile} md:col-span-4`} data-reveal>
+				<div class="p-6 sm:p-8">
+					<h3 class={title}>Pauses the second you press play</h3>
+					<p class={body}>Phone, laptop, speaker. Start a song anywhere and ghost stops.</p>
+				</div>
+				<div class={`${stage} flex flex-col gap-2.5`} aria-hidden="true">
+					<div class="is-animating flex items-center justify-between rounded-xl bg-raised px-4 py-3.5">
+						<span class="font-semibold text-white">Your phone</span>
+						<span class="inline-flex items-center gap-2 text-sm font-semibold text-white">
+							<span class="eq-bars"><i></i><i></i><i></i></span>Playing
+						</span>
+					</div>
+					<div class="flex items-center justify-between rounded-xl border border-dashed border-white/15 px-4 py-3.5">
+						<span class="font-semibold text-zinc-400">ghostlistener</span>
+						<span class="text-sm font-semibold text-zinc-400">Paused</span>
+					</div>
+				</div>
+			</article>
+
+			<!-- Silent -->
+			<article class="group relative flex flex-col overflow-hidden rounded-2xl bg-accent md:col-span-2" data-reveal>
+				<div class="p-6 sm:p-8">
+					<h3 class="text-[clamp(1.35rem,2.2vw,1.75rem)] leading-tight font-extrabold text-ink">Totally silent</h3>
+					<p class="mt-2 text-[0.9375rem] leading-relaxed font-medium text-ink/80">
+						No speakers needed. The sound goes nowhere.
+					</p>
+				</div>
+				<div class={`${stage} flex items-center gap-3`} aria-hidden="true">
+					<VolumeX class="size-7 shrink-0 text-ink transition-transform duration-300 group-hover:scale-110" stroke-width={2.2} />
+					<span class="flex flex-1 items-center gap-[3px]">
+						{Array.from({ length: 24 }, () => <i class="block h-1 flex-1 rounded-full bg-ink/60" />)}
+					</span>
+				</div>
+			</article>
+
+			<!-- Stats -->
+			<article id="stats-tile" class={`${tile} md:col-span-3`} data-reveal>
+				<div class="p-6 sm:p-8">
+					<h3 class={title}>Your stats, split in two</h3>
+					<p class={body}>Hours, streaks and top songs. Yours on one side, ghost's on the other.</p>
+				</div>
+				<div class={stage}>
+					<div id="stats-bars" class="flex h-28 items-end gap-2">
+						{
+							week.map((d) => (
+								<button
+									type="button"
+									data-day={d.day}
+									data-you={d.you}
+									data-ghost={d.ghost}
+									aria-label={`${d.day}: ${d.you} hours you, ${d.ghost} hours ghost`}
+									class="stats-bar group flex h-full flex-1 flex-col justify-end rounded-sm border-0 bg-transparent p-0 focus-visible:outline-offset-4"
+								>
+									<span
+										data-bar-col
+										class="flex w-full origin-bottom flex-col-reverse gap-[2px] transition-opacity duration-200 group-hover:opacity-100"
+										style={`height: ${((d.you + d.ghost) / max) * 100}%`}
+									>
+										<i class="block rounded-sm bg-zinc-300 transition-colors group-hover:bg-white" style={`flex: ${d.you}`} />
+										<i class="block rounded-sm bg-accent transition-colors group-hover:bg-accent-bright" style={`flex: ${d.ghost}`} />
+									</span>
+								</button>
+							))
+						}
+					</div>
+					<div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-zinc-400">
+						<div class="flex gap-4">
+							<span class="inline-flex items-center gap-1.5"><i class="size-2 rounded-full bg-accent"></i>Ghost</span>
+							<span class="inline-flex items-center gap-1.5"><i class="size-2 rounded-full bg-zinc-300"></i>You</span>
+						</div>
+						<span id="stats-readout" class="text-zinc-300 tabular-nums">Hover a day</span>
+					</div>
+				</div>
+			</article>
+
+			<!-- Mix -->
+			<article class={`${tile} md:col-span-3`} data-reveal>
+				<div class="p-6 sm:p-8">
+					<h3 class={title}>Plays your mix</h3>
+					<p class={body}>Pick playlists, albums, artists and Liked Songs. Ghost shuffles them together.</p>
+				</div>
+				<div class={`${stage} flex flex-wrap items-center gap-2`}>
+					<div id="mix-tags" class="contents">
+						{
+							['Liked Songs', 'Playlists', 'Albums', 'Artists'].map((s) => (
+								<span
+									data-mix-tag
+									class="rounded-full border border-white/15 px-3.5 py-1.5 text-sm font-semibold text-white"
+								>
+									{s}
+								</span>
+							))
+						}
+					</div>
+					<button
+						id="mix-shuffle"
+						type="button"
+						class="inline-flex min-h-9 items-center gap-2 rounded-full bg-accent px-3.5 py-1.5 text-sm font-bold text-ink transition-colors hover:bg-accent-bright active:scale-[0.97]"
+					>
+						<Shuffle id="mix-shuffle-icon" class="size-3.5 shrink-0" stroke-width={2.4} aria-hidden="true" />
+						One shuffled mix
+					</button>
+				</div>
+			</article>
+
+			<!-- Private -->
+			<article class={`${tile} md:col-span-2`} data-reveal>
+				<div class="p-6 sm:p-8">
+					<h3 class={title}>Only you get in</h3>
+					<p class={body}>Sign in with Spotify. Only the usernames you list can open the dashboard.</p>
+				</div>
+				<div class={`${stage} flex flex-col gap-2 text-sm font-semibold`} aria-hidden="true">
+					<span class="flex items-center justify-between rounded-xl bg-raised px-4 py-3 text-white">
+						you<span class="inline-flex items-center gap-1.5 text-accent-bright">
+							<Check class="size-4" stroke-width={2.4} />Allowed
+						</span>
+					</span>
+					<span class="flex items-center justify-between rounded-xl px-4 py-3 text-zinc-400">
+						anyone else<span class="inline-flex items-center gap-1.5"><X class="size-4" stroke-width={2.4} />Blocked</span>
+					</span>
+				</div>
+			</article>
+
+			<!-- Updates -->
+			<article class={`${tile} md:col-span-2`} data-reveal>
+				<div class="p-6 sm:p-8">
+					<h3 class={title}>Updates itself</h3>
+					<p class={body}>Moves to Spotify's newest Soloist on its own, and the dashboard flags any problem.</p>
+				</div>
+				<div class={`${stage} flex items-center justify-between`} aria-hidden="true">
+					<span class="font-mono text-sm text-zinc-400">Soloist</span>
+					<span class="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 text-sm font-semibold text-accent-bright">
+						<Check class="size-4" stroke-width={2.4} />Up to date
+					</span>
+				</div>
+			</article>
+
+			<!-- RAM -->
+			<article id="ram-tile" class={`${tile} md:col-span-2`} data-reveal>
+				<div class="p-6 sm:p-8">
+					<h3 class={title}>Light on memory</h3>
+					<p class={body}>About 120 MB of RAM for the whole thing. A Raspberry Pi has room to spare.</p>
+				</div>
+				<div class={`${stage} flex flex-col gap-3 text-sm font-semibold`} aria-hidden="true">
+					{
+						ram.map((r) => (
+							<div>
+								<div class="flex justify-between text-zinc-300">
+									<span>{r.name}</span>
+									<span class="tabular-nums">~{r.mb} MB</span>
+								</div>
+								<div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+									<div
+										data-ram-bar
+										class="h-full origin-left rounded-full bg-accent"
+										style={`width: ${(r.mb / 120) * 100}%`}
+									/>
+								</div>
+							</div>
+						))
+					}
+				</div>
+			</article>
+		</div>
+	</div>
+</section>
+
+<script>
+	import { animate, inView, stagger } from 'motion';
+
+	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const finePointer = window.matchMedia('(pointer: fine)').matches;
+
+	// Subtle cursor spotlight on desktop bento tiles
+	const bentoTiles = Array.from(document.querySelectorAll<HTMLElement>('.bento-tile'));
+	if (finePointer && !reducedMotion) {
+		for (const card of bentoTiles) {
+			card.addEventListener('pointermove', (e) => {
+				const rect = card.getBoundingClientRect();
+				card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+				card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+			});
+		}
+	}
+
+	// Stats stacked bar chart: grow on scroll + interactive hover readout
+	const statsTile = document.getElementById('stats-tile');
+	const statsBars = Array.from(document.querySelectorAll<HTMLButtonElement>('.stats-bar'));
+	const statsReadout = document.getElementById('stats-readout');
+
+	if (statsTile && !reducedMotion) {
+		const cols = statsTile.querySelectorAll<HTMLElement>('[data-bar-col]');
+		inView(
+			statsTile,
+			() => {
+				animate(
+					cols,
+					{ scaleY: [0, 1] },
+					{ delay: stagger(0.055), duration: 0.65, ease: [0.16, 1, 0.3, 1] }
+				);
+			},
+			{ amount: 0.35 }
+		);
+	}
+
+	for (const bar of statsBars) {
+		const show = () => {
+			if (!statsReadout) return;
+			statsReadout.textContent = `${bar.dataset.day} · ${bar.dataset.you}h you, ${bar.dataset.ghost}h ghost`;
+		};
+		bar.addEventListener('pointerenter', show);
+		bar.addEventListener('focus', show);
+	}
+	document.getElementById('stats-bars')?.addEventListener('pointerleave', () => {
+		if (statsReadout) statsReadout.textContent = 'Hover a day';
+	});
+
+	// Memory bars fill smoothly when scrolled into view
+	const ramTile = document.getElementById('ram-tile');
+	if (ramTile && !reducedMotion) {
+		const bars = ramTile.querySelectorAll<HTMLElement>('[data-ram-bar]');
+		inView(
+			ramTile,
+			() => {
+				animate(
+					bars,
+					{ scaleX: [0, 1] },
+					{ delay: stagger(0.12), duration: 0.72, ease: [0.16, 1, 0.3, 1] }
+				);
+			},
+			{ amount: 0.4 }
+		);
+	}
+
+	// Interactive shuffle button on the mix tile
+	const shuffleBtn = document.getElementById('mix-shuffle');
+	const shuffleIcon = document.getElementById('mix-shuffle-icon');
+	const mixTagsWrap = document.getElementById('mix-tags');
+	let spinDeg = 0;
+
+	shuffleBtn?.addEventListener('click', () => {
+		if (!mixTagsWrap) return;
+		const tags = Array.from(mixTagsWrap.querySelectorAll<HTMLElement>('[data-mix-tag]'));
+		// Rotate order deterministically so every click visibly changes the sequence
+		const first = tags[0];
+		if (first) mixTagsWrap.appendChild(first);
+		if (!reducedMotion) {
+			spinDeg += 180;
+			if (shuffleIcon) {
+				animate(shuffleIcon, { rotate: spinDeg }, { type: 'spring', stiffness: 360, damping: 24 });
+			}
+			animate(
+				mixTagsWrap.querySelectorAll<HTMLElement>('[data-mix-tag]'),
+				{ opacity: [0.45, 1], y: [4, 0] },
+				{ delay: stagger(0.03), duration: 0.25, ease: [0.16, 1, 0.3, 1] }
+			);
+		}
+	});
+</script>

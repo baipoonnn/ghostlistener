@@ -1,0 +1,29 @@
+---
+const repo = 'https://github.com/baipoonnn/ghostlistener';
+---
+
+<section class="border-t border-white/10 py-16 sm:py-28">
+	<div class="mx-auto w-[min(1100px,calc(100%-32px))] text-center" data-reveal-group>
+		<h2 class="text-[clamp(1.75rem,3.6vw,2.5rem)] leading-[1.12] font-extrabold text-balance text-white" data-reveal>
+			Free, open source, yours to run
+		</h2>
+		<p class="mx-auto mt-3.5 max-w-[52ch] text-[1.05rem] text-zinc-400" data-reveal>
+			ghostlistener is GPL-3.0 and built in the open. Star it if it's useful, watch it for new releases, and open an issue
+			when something doesn't work.
+		</p>
+		<div class="mt-8 flex flex-wrap items-center justify-center gap-3" data-reveal>
+			<a
+				href={repo}
+				class="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-6 text-[0.9375rem] font-bold text-ink no-underline transition-all duration-150 hover:bg-accent-bright active:scale-[0.98]"
+			>
+				Star on GitHub
+			</a>
+			<a
+				href={`${repo}/issues`}
+				class="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] px-6 text-[0.9375rem] font-bold text-white no-underline transition-all duration-150 hover:border-white/25 hover:bg-white/[0.09] active:scale-[0.98]"
+			>
+				Open an issue
+			</a>
+		</div>
+	</div>
+</section>

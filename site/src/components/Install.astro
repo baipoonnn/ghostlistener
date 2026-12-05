@@ -1,0 +1,179 @@
+---
+import { Code } from 'astro:components';
+import { ArrowUpRight, Check, Copy } from 'lucide-astro';
+// The repo's own compose.yaml, so the site can never show a different one.
+import composeFile from '../../../compose.yaml?raw';
+
+// Its opening comment explains the file to someone reading the repo; the steps here say the same.
+const compose = composeFile.replace(/^(#.*\r?\n)+/, '').trimEnd();
+
+const repo = 'https://github.com/baipoonnn/ghostlistener';
+const code = 'rounded bg-white/[0.08] px-1.5 py-0.5 text-[0.85em] text-white wrap-anywhere';
+const link = 'text-accent-bright underline underline-offset-3 hover:text-white';
+
+const more = [
+	{ href: `${repo}#install`, label: 'Full install guide', note: 'Every step, with a headless server and a domain' },
+	{ href: `${repo}/tree/main/deploy`, label: 'Run it with Podman', note: 'Systemd quadlets with automatic updates' },
+	{ href: `${repo}/blob/main/docs/spotify-app.md`, label: 'Set up the Spotify app', note: 'Client ID, redirect URI, Soloist key' },
+	{ href: `${repo}#troubleshooting`, label: 'Troubleshooting', note: 'What to check when something fails' }
+];
+---
+
+<section id="install" class="border-t border-white/10 py-16 sm:py-28">
+	<div class="mx-auto w-[min(1100px,calc(100%-32px))]" data-reveal-group>
+		<div class="max-w-[64ch]" data-reveal>
+			<h2 class="text-[clamp(1.75rem,3.6vw,2.5rem)] leading-[1.12] font-extrabold text-white">Install on Linux</h2>
+			<p class="mt-3.5 text-[1.05rem] text-zinc-400">
+				Docker Compose is the quickest way. The full guide on GitHub also covers Podman, a reverse proxy and every setting.
+			</p>
+		</div>
+
+		<div
+			class="mt-8 max-w-[780px] rounded-xl border border-danger/30 bg-danger/[0.06] p-5 text-[0.9125rem] leading-relaxed text-[#e6cfd2]"
+			data-reveal
+		>
+			<strong class="text-[#ff9ca6]">Use it at your own risk.</strong> Spotify's terms forbid artificially inflating streams,
+			and running this can get the account suspended. ghostlistener is not affiliated with or endorsed by Spotify.
+		</div>
+
+		<div class="mt-10 max-w-[780px]" data-reveal>
+			<h3 class="text-base font-bold text-white">You need</h3>
+			<ul class="mt-3 flex list-none flex-col gap-2.5 p-0 text-[0.9375rem] text-zinc-400">
+				<li class="flex gap-2.5">
+					<Check class="mt-1 size-4 shrink-0 text-accent-bright" stroke-width={2.4} aria-hidden="true" />
+					<span>
+						A 64-bit Linux machine, <code class={code}>x86_64</code> or <code class={code}>arm64</code>. A Raspberry Pi works with a 64-bit OS. Windows and macOS won't: Docker Desktop keeps Spotify from finding the player on your network.
+					</span>
+				</li>
+				<li class="flex gap-2.5">
+					<Check class="mt-1 size-4 shrink-0 text-accent-bright" stroke-width={2.4} aria-hidden="true" />
+					<span>Docker with Compose, or Podman.</span>
+				</li>
+				<li class="flex gap-2.5">
+					<Check class="mt-1 size-4 shrink-0 text-accent-bright" stroke-width={2.4} aria-hidden="true" />
+					<span>Spotify Premium.</span>
+				</li>
+				<li class="flex gap-2.5">
+					<Check class="mt-1 size-4 shrink-0 text-accent-bright" stroke-width={2.4} aria-hidden="true" />
+					<span>
+						A Client ID and a Soloist API key from the <a href="https://developer.spotify.com/dashboard" class={link}>Spotify developer dashboard</a>. <a href={`${repo}/blob/main/docs/spotify-app.md`} class={link}>Setting up your Spotify app</a> walks through both, including the redirect URI <code class={code}>http://127.0.0.1:4467/callback</code>.
+					</span>
+				</li>
+			</ul>
+		</div>
+
+		<div class="mt-12 grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)]">
+			<ol class="m-0 flex min-w-0 list-none flex-col gap-6 p-0" data-reveal>
+				<li class="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-3.5">
+					<span class="mt-0.5 grid size-7 place-items-center rounded-full border border-white/20 text-[0.8125rem] font-bold text-white tabular-nums">1</span>
+					<div>
+						<h3 class="text-base font-bold text-white">Save compose.yaml</h3>
+						<p class="mt-1 text-[0.9375rem] text-zinc-400">
+							Put it in a new folder and fill in <code class={code}>SPOTIFY_CLIENT_ID</code>, <code class={code}>SOLOIST_API_KEY</code> and <code class={code}>GHOST_ALLOWED_USERS</code>. That last one is the Username on your <a href="https://www.spotify.com/account/profile/" class={link}>Spotify account page</a>, not your display name.
+						</p>
+					</div>
+				</li>
+				<li class="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-3.5">
+					<span class="mt-0.5 grid size-7 place-items-center rounded-full border border-white/20 text-[0.8125rem] font-bold text-white tabular-nums">2</span>
+					<div>
+						<h3 class="text-base font-bold text-white">Start it</h3>
+						<p class="mt-1 text-[0.9375rem] text-zinc-400">
+							Run <code class={code}>docker compose up -d</code> in that folder.
+						</p>
+					</div>
+				</li>
+				<li class="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-3.5">
+					<span class="mt-0.5 grid size-7 place-items-center rounded-full border border-white/20 text-[0.8125rem] font-bold text-white tabular-nums">3</span>
+					<div>
+						<h3 class="text-base font-bold text-white">Pair the player once</h3>
+						<p class="mt-1 text-[0.9375rem] text-zinc-400">
+							In the Spotify app on a phone or computer on the same Wi-Fi, start any song and pick <code class={code}>ghostlistener</code> from the devices list. Soloist remembers the login.
+						</p>
+					</div>
+				</li>
+				<li class="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-3.5">
+					<span class="mt-0.5 grid size-7 place-items-center rounded-full border border-white/20 text-[0.8125rem] font-bold text-white tabular-nums">4</span>
+					<div>
+						<h3 class="text-base font-bold text-white">Open the dashboard</h3>
+						<p class="mt-1 text-[0.9375rem] text-zinc-400">
+							Go to <code class={code}>http://127.0.0.1:4467</code>, sign in with Spotify, choose what to play and switch ghost on. New installs start with it off. On a headless server, use an SSH tunnel: <code class={code}>ssh -L 4467:127.0.0.1:4467 your-server</code>.
+						</p>
+					</div>
+				</li>
+			</ol>
+
+			<div
+				data-reveal
+				class="order-first min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d12] shadow-[0_24px_64px_-28px_rgba(0,0,0,0.85)] lg:order-none"
+			>
+				<div class="flex items-center justify-between gap-3 border-b border-white/10 bg-white/[0.025] py-2.5 pr-3 pl-4">
+					<span class="font-mono text-[0.8125rem] text-zinc-300">compose.yaml</span>
+					<button
+						id="copy-config"
+						type="button"
+						aria-label="Copy compose.yaml"
+						class="inline-flex min-h-9 items-center gap-1.5 rounded-full pointer-coarse:min-h-11 border border-white/15 px-3.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-white/10"
+					>
+						<Copy id="icon-copy" class="size-3.5" stroke-width={2} aria-hidden="true" />
+						<Check id="icon-check" class="hidden size-3.5 text-accent-bright" stroke-width={2.2} aria-hidden="true" />
+						<span id="copy-label">Copy</span>
+					</button>
+				</div>
+				<div id="compose-code" class="shiki-wrap max-h-[36rem] overflow-y-auto" tabindex="0" aria-label="compose.yaml">
+					<Code code={compose} lang="yaml" theme="github-dark-default" />
+				</div>
+			</div>
+		</div>
+		<span id="copy-status" class="sr-only" aria-live="polite"></span>
+
+		<ul class="mt-12 grid list-none grid-cols-1 gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 p-0 sm:grid-cols-2" data-reveal>
+			{
+				more.map((m) => (
+					<li class="bg-canvas">
+						<a href={m.href} class="group flex h-full items-start justify-between gap-4 p-5 no-underline transition-colors hover:bg-white/[0.03]">
+							<span>
+								<span class="block font-semibold text-white">{m.label}</span>
+								<span class="mt-1 block text-sm text-zinc-400">{m.note}</span>
+							</span>
+							<ArrowUpRight class="mt-0.5 size-4 shrink-0 text-zinc-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent-bright" stroke-width={2} aria-hidden="true" />
+						</a>
+					</li>
+				))
+			}
+		</ul>
+	</div>
+</section>
+
+<script>
+	import { animate } from 'motion';
+
+	const copyBtn = document.getElementById('copy-config');
+	const copyLabel = document.getElementById('copy-label');
+	const copyStatus = document.getElementById('copy-status');
+	const iconCopy = document.getElementById('icon-copy');
+	const iconCheck = document.getElementById('icon-check');
+	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	copyBtn?.addEventListener('click', async () => {
+		const text = document.getElementById('compose-code')?.textContent?.trim() ?? '';
+		if (!text || !copyLabel) return;
+		if (copyStatus) copyStatus.textContent = '';
+		try {
+			await navigator.clipboard.writeText(text + '\n');
+			copyLabel.textContent = 'Copied';
+			iconCopy?.classList.add('hidden');
+			iconCheck?.classList.remove('hidden');
+			if (!reducedMotion) animate(copyBtn, { scale: [0.94, 1] }, { type: 'spring', stiffness: 500, damping: 28 });
+			if (copyStatus) copyStatus.textContent = 'compose.yaml copied.';
+			window.setTimeout(() => {
+				copyLabel.textContent = 'Copy';
+				iconCopy?.classList.remove('hidden');
+				iconCheck?.classList.add('hidden');
+			}, 1800);
+		} catch {
+			copyLabel.textContent = 'Copy failed';
+			if (copyStatus) copyStatus.textContent = "Couldn't copy. Select the text and copy it by hand.";
+			window.setTimeout(() => (copyLabel.textContent = 'Copy'), 2200);
+		}
+	});
+</script>
