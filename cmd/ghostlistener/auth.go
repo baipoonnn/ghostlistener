@@ -10,24 +10,55 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 const (
-	sessionCookie = "gl_session"
-	oauthCookie   = "gl_oauth"
-	sessionTTL    = 30 * 24 * time.Hour
+	sessionCookie     = "gl_session"
+	oauthCookie       = "gl_oauth"
+	secureOAuthCookie = "__Host-gl_oauth"
+	oauthTTL          = 10 * time.Minute
+	sessionTTL        = 30 * 24 * time.Hour
+
+	maxPendingOAuth  = 256
+	authRateBurst    = 10
+	authRateInterval = 6 * time.Second
+	maxRateLimitIPs  = 1024
 )
+
+type pendingOAuth struct {
+	verifier  string
+	expiresAt time.Time
+}
+
+type ipBucket struct {
+	tokens   float64
+	lastSeen time.Time
+}
 
 type Auth struct {
 	cfg   Config
 	store *Store
 	api   *API
+	now   func() time.Time // defaults to time.Now; overridden in tests
+
+	mu      sync.Mutex
+	pending map[string]pendingOAuth
+	buckets map[string]*ipBucket
+}
+
+func (a *Auth) currentTime() time.Time {
+	if a.now != nil {
+		return a.now()
+	}
+	return time.Now()
 }
 
 func randomString(n int) string {
@@ -39,17 +70,143 @@ func randomString(n int) string {
 func (a *Auth) secure() bool { return strings.HasPrefix(a.cfg.BaseURL, "https://") }
 
 func (a *Auth) setCookie(w http.ResponseWriter, name, value string, ttl time.Duration) {
+	a.setCookiePath(w, name, value, "/", ttl)
+}
+
+func (a *Auth) setCookiePath(w http.ResponseWriter, name, value, path string, ttl time.Duration) {
 	http.SetCookie(w, &http.Cookie{
-		Name: name, Value: value, Path: "/", MaxAge: int(ttl.Seconds()),
+		Name: name, Value: value, Path: path, MaxAge: int(ttl.Seconds()),
 		HttpOnly: true, Secure: a.secure(), SameSite: http.SameSiteLaxMode,
 	})
+}
+
+// oauthCookieMeta returns the cookie name and path for the OAuth state cookie.
+// RFC 6265bis requires Path="/" for __Host- cookies, so secure deployments use
+// __Host-gl_oauth on "/" (the PKCE verifier is kept server-side, never in the
+// cookie), while plain HTTP scopes gl_oauth to "/callback".
+func (a *Auth) oauthCookieMeta() (name, path string) {
+	if a.secure() {
+		return secureOAuthCookie, "/"
+	}
+	return oauthCookie, "/callback"
+}
+
+func (a *Auth) storeOAuth(state, verifier string) {
+	now := a.currentTime()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.pending == nil {
+		a.pending = make(map[string]pendingOAuth)
+	}
+	for k, v := range a.pending {
+		if !now.Before(v.expiresAt) {
+			delete(a.pending, k)
+		}
+	}
+	for len(a.pending) >= maxPendingOAuth {
+		var oldestKey string
+		var oldestExp time.Time
+		for k, v := range a.pending {
+			if oldestKey == "" || v.expiresAt.Before(oldestExp) {
+				oldestKey, oldestExp = k, v.expiresAt
+			}
+		}
+		delete(a.pending, oldestKey)
+	}
+	a.pending[state] = pendingOAuth{verifier: verifier, expiresAt: now.Add(oauthTTL)}
+}
+
+func (a *Auth) consumeOAuth(state string) (string, bool) {
+	if state == "" {
+		return "", false
+	}
+	now := a.currentTime()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	p, ok := a.pending[state]
+	if !ok {
+		return "", false
+	}
+	delete(a.pending, state)
+	if !now.Before(p.expiresAt) || p.verifier == "" {
+		return "", false
+	}
+	return p.verifier, true
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil && host != "" {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+func (a *Auth) allowAuthRequest(ip string) (bool, time.Duration) {
+	now := a.currentTime()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.buckets == nil {
+		a.buckets = make(map[string]*ipBucket)
+	}
+	b, ok := a.buckets[ip]
+	if !ok {
+		if len(a.buckets) >= maxRateLimitIPs {
+			idleCutoff := now.Add(-10 * time.Minute)
+			for k, v := range a.buckets {
+				if v.lastSeen.Before(idleCutoff) {
+					delete(a.buckets, k)
+				}
+			}
+			for len(a.buckets) >= maxRateLimitIPs {
+				var oldestKey string
+				var oldestSeen time.Time
+				for k, v := range a.buckets {
+					if oldestKey == "" || v.lastSeen.Before(oldestSeen) {
+						oldestKey, oldestSeen = k, v.lastSeen
+					}
+				}
+				delete(a.buckets, oldestKey)
+			}
+		}
+		b = &ipBucket{tokens: authRateBurst, lastSeen: now}
+		a.buckets[ip] = b
+	} else {
+		if elapsed := now.Sub(b.lastSeen); elapsed > 0 {
+			b.tokens = min(float64(authRateBurst), b.tokens+elapsed.Seconds()/authRateInterval.Seconds())
+		}
+		b.lastSeen = now
+	}
+	if b.tokens < 1 {
+		wait := time.Duration((1 - b.tokens) * float64(authRateInterval))
+		if wait < time.Second {
+			wait = time.Second
+		}
+		return false, wait
+	}
+	b.tokens--
+	return true, 0
+}
+
+// limit applies per-IP rate limiting to public OAuth endpoints.
+func (a *Auth) limit(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if ok, wait := a.allowAuthRequest(clientIP(r)); !ok {
+			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())))
+			http.Error(w, "Too many sign-in attempts. Please wait a moment and try again.", http.StatusTooManyRequests)
+			return
+		}
+		next(w, r)
+	}
 }
 
 // login starts Spotify's Authorization Code flow with PKCE.
 func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 	state, verifier := randomString(16), randomString(48)
 	sum := sha256.Sum256([]byte(verifier))
-	a.setCookie(w, oauthCookie, state+"."+verifier, 10*time.Minute)
+	a.storeOAuth(state, verifier)
+	cookieName, cookiePath := a.oauthCookieMeta()
+	a.setCookiePath(w, cookieName, state, cookiePath, oauthTTL)
 	q := url.Values{
 		"client_id": {a.cfg.ClientID}, "response_type": {"code"}, "redirect_uri": {a.cfg.RedirectURI()},
 		"scope": {scopes}, "state": {state},
@@ -59,10 +216,17 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
-	c, err := r.Cookie(oauthCookie)
-	a.setCookie(w, oauthCookie, "", -time.Second)
-	state, verifier, ok := strings.Cut(valueOf(c, err), ".")
-	if !ok || subtle.ConstantTimeCompare([]byte(state), []byte(r.URL.Query().Get("state"))) != 1 {
+	cookieName, cookiePath := a.oauthCookieMeta()
+	c, err := r.Cookie(cookieName)
+	a.setCookiePath(w, cookieName, "", cookiePath, -time.Second)
+	cookieState := valueOf(c, err)
+	queryState := r.URL.Query().Get("state")
+	if cookieState == "" || queryState == "" || subtle.ConstantTimeCompare([]byte(cookieState), []byte(queryState)) != 1 {
+		http.Error(w, "Sign-in expired or was started elsewhere. Try again from the start page.", http.StatusBadRequest)
+		return
+	}
+	verifier, ok := a.consumeOAuth(queryState)
+	if !ok {
 		http.Error(w, "Sign-in expired or was started elsewhere. Try again from the start page.", http.StatusBadRequest)
 		return
 	}
@@ -70,7 +234,12 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Spotify sign-in was cancelled: "+e, http.StatusBadRequest)
 		return
 	}
-	tok, err := a.api.exchangeCode(r.Context(), r.URL.Query().Get("code"), verifier)
+	code := r.URL.Query().Get("code")
+	if code == "" {
+		http.Error(w, "Spotify sign-in did not include an authorization code.", http.StatusBadRequest)
+		return
+	}
+	tok, err := a.api.exchangeCode(r.Context(), code, verifier)
 	if err != nil {
 		slog.Error("token exchange failed", "err", err)
 		http.Error(w, "Spotify sign-in failed. Check that the redirect URI in your Spotify app is "+a.cfg.RedirectURI(), http.StatusBadGateway)

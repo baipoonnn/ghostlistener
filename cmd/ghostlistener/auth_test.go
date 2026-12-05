@@ -1,8 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 )
@@ -75,5 +78,161 @@ func TestSessionLinkedAccountAndLogout(t *testing.T) {
 	}
 	if got := a.user(req(alice)); got != "" {
 		t.Errorf("alice's old cookie still works after logout: %q", got)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestOAuthHardening(t *testing.T) {
+	store, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	tokenCalls := 0
+	api := newAPI(Config{ClientID: "cid", BaseURL: "http://127.0.0.1:8080"}, store)
+	api.http = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		tokenCalls++
+		return nil, fmt.Errorf("unexpected outbound request to %s", r.URL)
+	})}
+
+	// Plain HTTP uses gl_oauth scoped to /callback.
+	a := &Auth{cfg: Config{ClientID: "cid", BaseURL: "http://127.0.0.1:8080", AllowedUsers: []string{"alice"}}, store: store, api: api, now: func() time.Time { return now }}
+	rec := httptest.NewRecorder()
+	a.login(rec, httptest.NewRequest("GET", "/login", nil))
+	if rec.Code != http.StatusFound {
+		t.Fatalf("login status: got %d, want 302", rec.Code)
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 {
+		t.Fatalf("expected 1 cookie, got %d", len(cookies))
+	}
+	oc := cookies[0]
+	if oc.Name != oauthCookie || oc.Path != "/callback" || oc.Secure {
+		t.Fatalf("http oauth cookie = %+v", oc)
+	}
+	if strings.Contains(oc.Value, ".") {
+		t.Fatalf("oauth cookie should not embed verifier: %q", oc.Value)
+	}
+	loc, err := url.Parse(rec.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := loc.Query().Get("state")
+	if state == "" || state != oc.Value {
+		t.Fatalf("state mismatch: query=%q cookie=%q", state, oc.Value)
+	}
+
+	// Empty state / forged cookie must not trigger token exchange.
+	for _, tc := range []struct {
+		name, path, cookie string
+	}{
+		{"empty dot", "/callback", oauthCookie + "=."},
+		{"forged state", "/callback?state=forged&code=abc", oauthCookie + "=forged"},
+		{"empty code", "/callback?state=" + state, oauthCookie + "=" + state},
+	} {
+		r := httptest.NewRequest("GET", tc.path, nil)
+		r.Header.Set("Cookie", tc.cookie)
+		w := httptest.NewRecorder()
+		a.callback(w, r)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: got %d, want 400", tc.name, w.Code)
+		}
+	}
+	if tokenCalls != 0 {
+		t.Fatalf("invalid callbacks triggered %d outbound token calls", tokenCalls)
+	}
+
+	// Replaying the consumed state fails even with a code.
+	replayReq := httptest.NewRequest("GET", "/callback?state="+state+"&code=abc", nil)
+	replayReq.Header.Set("Cookie", oauthCookie+"="+state)
+	replayRec := httptest.NewRecorder()
+	a.callback(replayRec, replayReq)
+	if replayRec.Code != http.StatusBadRequest {
+		t.Fatalf("replayed state: got %d, want 400", replayRec.Code)
+	}
+	if tokenCalls != 0 {
+		t.Fatalf("replayed state triggered %d outbound token calls", tokenCalls)
+	}
+
+	// Expired state is rejected.
+	expRec := httptest.NewRecorder()
+	a.login(expRec, httptest.NewRequest("GET", "/login", nil))
+	expCookie := expRec.Result().Cookies()[0]
+	now = now.Add(oauthTTL + time.Second)
+	expCb := httptest.NewRequest("GET", "/callback?state="+expCookie.Value+"&code=abc", nil)
+	expCb.Header.Set("Cookie", oauthCookie+"="+expCookie.Value)
+	expCbRec := httptest.NewRecorder()
+	a.callback(expCbRec, expCb)
+	if expCbRec.Code != http.StatusBadRequest || tokenCalls != 0 {
+		t.Fatalf("expired state: code=%d tokenCalls=%d", expCbRec.Code, tokenCalls)
+	}
+
+	// HTTPS uses __Host-gl_oauth with Secure=true and Path="/".
+	aHTTPS := &Auth{cfg: Config{ClientID: "cid", BaseURL: "https://ghost.example.com", AllowedUsers: []string{"alice"}}, store: store, api: api, now: func() time.Time { return now }}
+	secRec := httptest.NewRecorder()
+	aHTTPS.login(secRec, httptest.NewRequest("GET", "/login", nil))
+	secCookie := secRec.Result().Cookies()[0]
+	if secCookie.Name != secureOAuthCookie || !secCookie.Secure || secCookie.Path != "/" {
+		t.Fatalf("https oauth cookie = %+v", secCookie)
+	}
+
+	// Pending state map stays bounded under repeated /login calls.
+	for i := 0; i < maxPendingOAuth+25; i++ {
+		w := httptest.NewRecorder()
+		a.login(w, httptest.NewRequest("GET", "/login", nil))
+	}
+	if len(a.pending) > maxPendingOAuth {
+		t.Fatalf("pending map grew to %d, max %d", len(a.pending), maxPendingOAuth)
+	}
+}
+
+func TestOAuthRateLimit(t *testing.T) {
+	store, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	a := &Auth{
+		cfg:   Config{ClientID: "cid", BaseURL: "http://127.0.0.1:8080", AllowedUsers: []string{"alice"}},
+		store: store,
+		api:   newAPI(Config{ClientID: "cid", BaseURL: "http://127.0.0.1:8080"}, store),
+		now:   func() time.Time { return now },
+	}
+	h := a.limit(a.login)
+	for i := 0; i < authRateBurst; i++ {
+		req := httptest.NewRequest("GET", "/login", nil)
+		req.RemoteAddr = "203.0.113.10:5555"
+		rec := httptest.NewRecorder()
+		h(rec, req)
+		if rec.Code != http.StatusFound {
+			t.Fatalf("req %d: got %d, want 302", i, rec.Code)
+		}
+	}
+	blocked := httptest.NewRequest("GET", "/login", nil)
+	blocked.RemoteAddr = "203.0.113.10:5556"
+	blockedRec := httptest.NewRecorder()
+	h(blockedRec, blocked)
+	if blockedRec.Code != http.StatusTooManyRequests || blockedRec.Header().Get("Retry-After") == "" {
+		t.Fatalf("expected 429 with Retry-After, got %d retry=%q", blockedRec.Code, blockedRec.Header().Get("Retry-After"))
+	}
+
+	// Different IP is still allowed.
+	other := httptest.NewRequest("GET", "/login", nil)
+	other.RemoteAddr = "203.0.113.11:5555"
+	otherRec := httptest.NewRecorder()
+	h(otherRec, other)
+	if otherRec.Code != http.StatusFound {
+		t.Fatalf("other IP: got %d, want 302", otherRec.Code)
+	}
+
+	// After interval passes, original IP is allowed again.
+	now = now.Add(authRateInterval)
+	refilledRec := httptest.NewRecorder()
+	h(refilledRec, blocked)
+	if refilledRec.Code != http.StatusFound {
+		t.Fatalf("after refill: got %d, want 302", refilledRec.Code)
 	}
 }
