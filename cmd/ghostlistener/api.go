@@ -146,7 +146,12 @@ func (h *apiHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&s); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeError(w, http.StatusBadRequest, "Request is too large (limit is 128 KB). Remove some items from your queue or pool and try again.")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "Could not read those settings. Reload the page and try again.")
 		return
 	}
 	if s.Queue == nil {
@@ -162,7 +167,7 @@ func (h *apiHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.store.Update(func(st *State) { st.Settings = s }); err != nil {
 		slog.Error("saving settings failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "could not save settings")
+		writeError(w, http.StatusInternalServerError, "Could not save your settings to disk. Check that the server's data folder is writable and has free space.")
 		return
 	}
 	slog.Info("settings changed", "enabled", s.Enabled, "context", s.Context.URI, "queued", len(s.Queue), "shuffle", s.Shuffle, "grace_minutes", s.GraceMinutes)
@@ -205,7 +210,7 @@ func (h *apiHandlers) playlists(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		slog.Warn("listing playlists failed", "err", err)
-		writeError(w, http.StatusBadGateway, "Spotify did not return your playlists: "+err.Error())
+		writeError(w, http.StatusBadGateway, friendlyError(err))
 		return
 	}
 	out := []PlaylistOption{{URI: "", Name: "Liked Songs"}}
@@ -237,7 +242,7 @@ func (h *apiHandlers) stats(w http.ResponseWriter, r *http.Request) {
 	st, err := h.store.Stats(days)
 	if err != nil {
 		slog.Error("reading play log failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "could not read the play log")
+		writeError(w, http.StatusInternalServerError, "Could not read your play history from disk. Check the server's data folder permissions.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
@@ -336,12 +341,18 @@ func upstream(w http.ResponseWriter, err error, msg string) bool {
 	case err == nil:
 		return false
 	case errors.Is(err, errNotLinked):
-		writeError(w, http.StatusConflict, err.Error())
+		writeError(w, http.StatusConflict, friendlyError(err))
 	case errors.Is(err, context.Canceled):
 		// The browser gave up on it (a newer search, say): nothing to report.
 	default:
 		slog.Warn(msg, "err", err)
-		writeError(w, http.StatusBadGateway, msg)
+		var apiErr *spotifyAPIError
+		var oauthErr *spotifyOAuthError
+		if errors.As(err, &apiErr) || errors.As(err, &oauthErr) {
+			writeError(w, http.StatusBadGateway, friendlyError(err))
+		} else {
+			writeError(w, http.StatusBadGateway, msg)
+		}
 	}
 	return true
 }
@@ -528,7 +539,7 @@ func (h *apiHandlers) musicStatus(w http.ResponseWriter, r *http.Request) {
 func (h *apiHandlers) musicPair(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.music.Pair(r.Context(), h.store.Get().UserID); err != nil {
 		slog.Warn("starting music pairing failed", "err", err)
-		writeError(w, http.StatusBadGateway, "could not start music pairing")
+		writeError(w, http.StatusBadGateway, "Could not start Spotify device pairing. Check that the server can reach accounts.spotify.com and try again.")
 		return
 	}
 	writeJSON(w, http.StatusOK, h.music.Status())
@@ -537,7 +548,7 @@ func (h *apiHandlers) musicPair(w http.ResponseWriter, r *http.Request) {
 func (h *apiHandlers) musicUnlink(w http.ResponseWriter, r *http.Request) {
 	if err := h.music.Unlink(); err != nil {
 		slog.Error("unlinking music connection failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "could not unlink music connection")
+		writeError(w, http.StatusInternalServerError, "Could not unlink the music connection. Check that the server's data folder is writable and try again.")
 		return
 	}
 	writeJSON(w, http.StatusOK, h.music.Status())

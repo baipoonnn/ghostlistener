@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -196,6 +197,68 @@ func TestFormatWait(t *testing.T) {
 	for _, tc := range cases {
 		if got := formatWait(tc.d); got != tc.want {
 			t.Errorf("formatWait(%v) = %q, want %q", tc.d, got, tc.want)
+		}
+	}
+}
+
+func TestFriendlyErrorSanitizesAndExplains(t *testing.T) {
+	cases := []struct {
+		name      string
+		err       error
+		wantSub   string
+		forbidSub string
+	}{
+		{
+			name:    "oauth invalid_client",
+			err:     &spotifyOAuthError{Status: 400, Code: "invalid_client"},
+			wantSub: "SPOTIFY_CLIENT_ID",
+		},
+		{
+			name:    "oauth invalid_grant",
+			err:     &spotifyOAuthError{Status: 400, Code: "invalid_grant"},
+			wantSub: "sign in with Spotify again",
+		},
+		{
+			name:    "api 403 dev mode",
+			err:     &spotifyAPIError{Status: 403, Method: "GET", Path: "me/player"},
+			wantSub: "User Management",
+		},
+		{
+			name:    "api 429 cooldown",
+			err:     &spotifyAPIError{Status: 429, Wait: 25 * time.Second},
+			wantSub: "25s",
+		},
+		{
+			name:    "soloist offline",
+			err:     errSoloistDown,
+			wantSub: "soloist container",
+		},
+		{
+			name:      "internal network detail hidden",
+			err:       &net.OpError{Op: "dial", Net: "tcp", Addr: &net.TCPAddr{IP: net.IPv4(10, 99, 0, 1), Port: 443}, Err: errors.New("i/o timeout")},
+			wantSub:   "internet connection",
+			forbidSub: "10.99.0.1",
+		},
+		{
+			name:      "player refusal keeps Spotify's reason",
+			err:       &spotifyAPIError{Status: 403, Method: "PUT", Path: "me/player/play", Message: "Player command failed: Restriction violated"},
+			wantSub:   "Restriction violated",
+			forbidSub: "User Management",
+		},
+		{
+			name:      "unknown error points to the log",
+			err:       errors.New("soloist: play failed: secret-detail"),
+			wantSub:   "server log",
+			forbidSub: "secret-detail",
+		},
+	}
+	for _, tc := range cases {
+		got := friendlyError(tc.err)
+		if !strings.Contains(got, tc.wantSub) {
+			t.Errorf("%s: friendlyError() = %q, want substring %q", tc.name, got, tc.wantSub)
+		}
+		if tc.forbidSub != "" && strings.Contains(got, tc.forbidSub) {
+			t.Errorf("%s: friendlyError() leaked %q in %q", tc.name, tc.forbidSub, got)
 		}
 	}
 }

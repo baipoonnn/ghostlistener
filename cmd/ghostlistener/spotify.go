@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -23,6 +24,121 @@ const (
 )
 
 var errNotLinked = errors.New("no Spotify account linked yet")
+
+type spotifyOAuthError struct {
+	Status      int
+	Code        string
+	Description string
+	Raw         string
+}
+
+func (e *spotifyOAuthError) Error() string {
+	if e.Code != "" && e.Description != "" {
+		return fmt.Sprintf("token request: HTTP %d (%s: %s)", e.Status, e.Code, e.Description)
+	}
+	if e.Code != "" {
+		return fmt.Sprintf("token request: HTTP %d (%s)", e.Status, e.Code)
+	}
+	return fmt.Sprintf("token request: HTTP %d: %s", e.Status, e.Raw)
+}
+
+func (e *spotifyOAuthError) userMessage() string {
+	switch e.Code {
+	case "invalid_client":
+		return "Spotify rejected SPOTIFY_CLIENT_ID. Check that it matches your app at developer.spotify.com and restart ghostlistener."
+	case "invalid_grant":
+		return "Your Spotify sign-in expired or was revoked. Log out and sign in with Spotify again."
+	default:
+		return "Spotify rejected the sign-in token. Log out and sign in with Spotify again."
+	}
+}
+
+type spotifyAPIError struct {
+	Status  int
+	Method  string
+	Path    string
+	Message string
+	Wait    time.Duration
+}
+
+func (e *spotifyAPIError) Error() string {
+	if e.Status == http.StatusTooManyRequests && e.Wait > 0 {
+		return fmt.Sprintf("Spotify is limiting requests; try again in %s", formatWait(e.Wait))
+	}
+	if e.Message != "" {
+		return fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.Path, e.Status, e.Message)
+	}
+	return fmt.Sprintf("%s %s: HTTP %d", e.Method, e.Path, e.Status)
+}
+
+func (e *spotifyAPIError) userMessage() string {
+	switch {
+	case e.Status == http.StatusTooManyRequests && e.Wait > 0:
+		return fmt.Sprintf("Spotify is limiting requests. Try again in %s.", formatWait(e.Wait))
+	case e.Status == http.StatusTooManyRequests:
+		return "Spotify is limiting requests right now. Wait a moment and try again."
+	case e.Status == http.StatusForbidden && e.Message != "" && !strings.Contains(strings.ToLower(e.Message), "registered"):
+		// Player refusals such as "Restriction violated" are not about the app's settings.
+		return fmt.Sprintf("Spotify refused that request: %s.", strings.TrimSuffix(e.Message, "."))
+	case e.Status == http.StatusForbidden:
+		return "Spotify refused access (HTTP 403). While your app is in Development Mode, add your Spotify account under User Management at developer.spotify.com and make sure the app owner has Premium."
+	case e.Status == http.StatusUnauthorized:
+		return "Your Spotify session expired. Log out and sign in with Spotify again."
+	case e.Status == http.StatusNotFound:
+		return "Spotify could not find that item."
+	case e.Status >= 500:
+		return "Spotify is having trouble right now. Try again in a moment."
+	default:
+		return fmt.Sprintf("Spotify returned an unexpected error (HTTP %d). Try again in a moment.", e.Status)
+	}
+}
+
+func parseSpotifyAPIMessage(body []byte) string {
+	var wrap struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &wrap) == nil && strings.TrimSpace(wrap.Error.Message) != "" {
+		return strings.TrimSpace(wrap.Error.Message)
+	}
+	trimmed := strings.TrimSpace(string(body))
+	if len(trimmed) > 200 {
+		return trimmed[:200]
+	}
+	return trimmed
+}
+
+// friendlyError turns internal Spotify, Soloist, and network errors into
+// plain messages safe to show on the dashboard.
+func friendlyError(err error) string {
+	if err == nil {
+		return ""
+	}
+	var oauthErr *spotifyOAuthError
+	if errors.As(err, &oauthErr) {
+		return oauthErr.userMessage()
+	}
+	var apiErr *spotifyAPIError
+	if errors.As(err, &apiErr) {
+		return apiErr.userMessage()
+	}
+	switch {
+	case errors.Is(err, errNotLinked):
+		return "No Spotify account is linked yet. Sign in with Spotify to continue."
+	case errors.Is(err, errSoloistDown):
+		return "Cannot reach the Soloist player. Check that the soloist container is running and reachable."
+	case errors.Is(err, errSoloistActivateTimeout):
+		return "Soloist did not become the active Spotify device within 10 seconds. Check the soloist container logs and make sure it is paired."
+	case errors.Is(err, context.DeadlineExceeded):
+		return "Timed out waiting for a response. Check the server's internet connection and try again."
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		return "Could not reach Spotify. Check the server's internet connection and DNS, then try again."
+	}
+	return "Something went wrong talking to Spotify or the player. The server log has the details."
+}
 
 // API talks to the Spotify Web API for the linked account.
 type API struct {
@@ -136,7 +252,17 @@ func (a *API) postToken(ctx context.Context, form url.Values) (tokenResponse, er
 	var tr tokenResponse
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return tr, fmt.Errorf("token request: %s: %s", resp.Status, b)
+		var payload struct {
+			Error       string `json:"error"`
+			Description string `json:"error_description"`
+		}
+		_ = json.Unmarshal(b, &payload)
+		return tr, &spotifyOAuthError{
+			Status:      resp.StatusCode,
+			Code:        strings.TrimSpace(payload.Error),
+			Description: strings.TrimSpace(payload.Description),
+			Raw:         strings.TrimSpace(string(b)),
+		}
 	}
 	return tr, json.NewDecoder(resp.Body).Decode(&tr)
 }
@@ -178,7 +304,12 @@ func (a *API) do(ctx context.Context, method, path string, out any) (status int,
 	key := waitKey(method, path)
 	if until, ok := a.getWait(key, time.Now()); ok {
 		// Asking again during a cooldown can only make it longer.
-		return http.StatusTooManyRequests, fmt.Errorf("Spotify is limiting requests; try again in %s", formatWait(time.Until(until)))
+		return http.StatusTooManyRequests, &spotifyAPIError{
+			Status: http.StatusTooManyRequests,
+			Method: method,
+			Path:   path,
+			Wait:   time.Until(until),
+		}
 	}
 	backoff := a.initialBackoff()
 	refreshed := false
@@ -223,7 +354,12 @@ func (a *API) do(ctx context.Context, method, path string, out any) (status int,
 			if wait > 10*time.Second {
 				now := time.Now()
 				a.setWait(key, now.Add(wait), now)
-				return resp.StatusCode, fmt.Errorf("Spotify is limiting requests; try again in %s", formatWait(wait))
+				return resp.StatusCode, &spotifyAPIError{
+					Status: resp.StatusCode,
+					Method: method,
+					Path:   path,
+					Wait:   wait,
+				}
 			}
 			if !sleepCtx(ctx, wait) {
 				return resp.StatusCode, ctx.Err()
@@ -237,14 +373,24 @@ func (a *API) do(ctx context.Context, method, path string, out any) (status int,
 			backoff *= 2
 			continue
 		case resp.StatusCode >= 300:
-			return resp.StatusCode, fmt.Errorf("%s %s: %s: %s", method, path, resp.Status, bytes.TrimSpace(body))
+			return resp.StatusCode, &spotifyAPIError{
+				Status:  resp.StatusCode,
+				Method:  method,
+				Path:    path,
+				Message: parseSpotifyAPIMessage(bytes.TrimSpace(body)),
+			}
 		}
 		if out != nil && len(body) > 0 {
 			return resp.StatusCode, json.Unmarshal(body, out)
 		}
 		return resp.StatusCode, nil
 	}
-	return 0, fmt.Errorf("%s %s: gave up after retries", method, path)
+	return 0, &spotifyAPIError{
+		Status:  http.StatusBadGateway,
+		Method:  method,
+		Path:    path,
+		Message: "gave up after retries",
+	}
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) bool {

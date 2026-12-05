@@ -211,7 +211,10 @@ func (s *Soloist) handle(ctx context.Context, data []byte) {
 	}
 }
 
-var errSoloistDown = errors.New("soloist is not connected")
+var (
+	errSoloistDown            = errors.New("soloist is not connected")
+	errSoloistActivateTimeout = errors.New("soloist did not become the active device within 10 s")
+)
 
 func (s *Soloist) send(ctx context.Context, cmd map[string]any) error {
 	s.mu.Lock()
@@ -244,7 +247,7 @@ func (s *Soloist) Activate(ctx context.Context) error {
 			return nil
 		}
 	}
-	return errors.New("soloist did not become the active device within 10 s")
+	return errSoloistActivateTimeout
 }
 
 func (s *Soloist) Play(ctx context.Context, uri string) error {

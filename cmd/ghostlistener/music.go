@@ -81,6 +81,14 @@ type Music struct {
 
 var errMusicNotLinked = errors.New("the music connection is not linked")
 
+type musicUserError struct {
+	msg string
+	err error
+}
+
+func (e *musicUserError) Error() string { return e.msg }
+func (e *musicUserError) Unwrap() error { return e.err }
+
 func newMusic(store *Store) *Music {
 	return &Music{
 		store: store,
@@ -198,7 +206,7 @@ func (m *Music) Start(ctx context.Context) {
 			}
 			slog.Warn("music connection failed", "err", err, "retry_in", backoff)
 			if !linked {
-				m.setErr(err)
+				m.setErr(errors.New("Could not connect to Spotify's music service. Ghost will keep retrying, or you can unlink and link again."))
 			}
 			if !m.waitWake(ctx, backoff) {
 				return
@@ -319,7 +327,12 @@ func (m *Music) Pair(reqCtx context.Context, userID string) (*PairCode, error) {
 			m.pairing = nil
 			if err != nil && !errors.Is(err, context.Canceled) && pairCtx.Err() == nil {
 				slog.Warn("music pairing failed", "err", err)
-				m.err = err.Error()
+				var uerr *musicUserError
+				if errors.As(err, &uerr) {
+					m.err = uerr.msg
+				} else {
+					m.err = "Could not finish linking the music connection. Check the server logs and click Link to try again."
+				}
 			}
 		}
 		m.mu.Unlock()
@@ -330,7 +343,15 @@ func (m *Music) Pair(reqCtx context.Context, userID string) (*PairCode, error) {
 func (m *Music) finishPair(ctx context.Context, conf *oauth2.Config, da *oauth2.DeviceAuthResponse, userID string) error {
 	tok, err := conf.DeviceAccessToken(ctx, da)
 	if err != nil {
-		return fmt.Errorf("the code was not approved: %w", err)
+		low := strings.ToLower(err.Error())
+		switch {
+		case strings.Contains(low, "expired_token"):
+			return &musicUserError{msg: "That pairing code expired before it was approved. Click Link to get a new code.", err: err}
+		case strings.Contains(low, "access_denied"):
+			return &musicUserError{msg: "Pairing was cancelled on Spotify. Click Link whenever you want to try again.", err: err}
+		default:
+			return &musicUserError{msg: "Spotify did not complete pairing. Click Link to get a new code and try again.", err: err}
+		}
 	}
 	id := make([]byte, 20)
 	rand.Read(id)
@@ -349,7 +370,9 @@ func (m *Music) finishPair(ctx context.Context, conf *oauth2.Config, da *oauth2.
 		return fmt.Errorf("signing in: %w", err)
 	}
 	if acc.Username() != userID {
-		return fmt.Errorf("that code was approved by Spotify account %q, but ghost is linked to %q", acc.Username(), userID)
+		return &musicUserError{
+			msg: fmt.Sprintf("You approved that code with Spotify account %q, but ghostlistener is linked to %q. Switch to %q on Spotify and click Link again.", acc.Username(), userID, userID),
+		}
 	}
 	creds := &MusicCreds{Username: acc.Username(), Data: acc.StoredCredentials(), DeviceID: deviceID}
 	sp, refresh, err := m.dial(ctx, creds)

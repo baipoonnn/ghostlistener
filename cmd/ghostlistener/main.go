@@ -2,13 +2,17 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -17,12 +21,12 @@ import (
 func main() {
 	cfg, err := loadConfig(os.Getenv)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "config error:\n"+err.Error())
+		fmt.Fprintln(os.Stderr, formatConfigError(err))
 		os.Exit(2)
 	}
 	store, err := openStore(cfg.StateDir)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "state error:", err)
+		fmt.Fprintln(os.Stderr, formatStateError(cfg.StateDir, err))
 		os.Exit(1)
 	}
 	api := newAPI(cfg, store)
@@ -49,10 +53,77 @@ func main() {
 		defer cancel()
 		srv.Shutdown(sctx)
 	}()
-	slog.Info("ghostlistener listening", "addr", cfg.Listen, "url", cfg.BaseURL, "version", version)
+	slog.Info("ghostlistener listening", "addr", cfg.Listen, "url", cfg.BaseURL, "redirect_uri", cfg.RedirectURI(), "version", version)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		slog.Error("http server stopped", "err", err)
+		fmt.Fprintln(os.Stderr, formatListenError(cfg.Listen, err))
+		slog.Error("http server stopped", "addr", cfg.Listen, "err", err)
 		os.Exit(1)
+	}
+}
+
+func formatConfigError(err error) string {
+	var b strings.Builder
+	b.WriteString("ghostlistener cannot start because the configuration is invalid:")
+	for _, line := range strings.Split(strings.TrimSpace(err.Error()), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			b.WriteString("\n- ")
+			b.WriteString(line)
+		}
+	}
+	return b.String()
+}
+
+func formatStateError(dir string, err error) string {
+	low := strings.ToLower(err.Error())
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	switch {
+	case errors.Is(err, fs.ErrPermission) || strings.Contains(low, "permission denied") || strings.Contains(low, "access is denied"):
+		return fmt.Sprintf(
+			"Cannot read or write the state folder %q (%v).\nIn Docker or Podman, ghostlistener runs as UID 65532. Make the mounted folder writable by UID 65532 (for example: chown -R 65532:65532 <folder>), use a named volume, or in rootless Podman set UserNS=keep-id:uid=65532,gid=65532 and add :Z to the volume if SELinux is enabled.",
+			dir, err,
+		)
+	case strings.Contains(low, "read-only file system"):
+		return fmt.Sprintf(
+			"Cannot write to the state folder %q because the volume is mounted read-only (%v).\nRemove :ro from the /data volume mount in your Docker or Podman config.",
+			dir, err,
+		)
+	case errors.As(err, &syntaxErr) || errors.As(err, &typeErr):
+		return fmt.Sprintf(
+			"State file %q contains invalid JSON (%v).\nFix the JSON syntax or move the file aside and restart ghostlistener, then sign in with Spotify again.",
+			filepath.Join(dir, "state.json"), err,
+		)
+	default:
+		return fmt.Sprintf(
+			"Cannot open the state folder %q: %v.\nCheck GHOST_STATE_DIR and your volume mount.",
+			dir, err,
+		)
+	}
+}
+
+func formatListenError(addr string, err error) string {
+	low := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(low, "address already in use") || strings.Contains(low, "only one usage of each socket address"):
+		return fmt.Sprintf(
+			"Cannot start the web server on %s because that port is already in use.\nStop the other process using it or set GHOST_LISTEN to a free port (for example 127.0.0.1:8081).",
+			addr,
+		)
+	case errors.Is(err, fs.ErrPermission) || strings.Contains(low, "permission denied") || strings.Contains(low, "access is denied"):
+		return fmt.Sprintf(
+			"Permission denied while binding to %s.\nPorts below 1024 require elevated privileges. Set GHOST_LISTEN to a port above 1024 (such as 127.0.0.1:8080) and put a reverse proxy in front of it.",
+			addr,
+		)
+	case strings.Contains(low, "cannot assign requested address") || strings.Contains(low, "requested address is not valid"):
+		return fmt.Sprintf(
+			"Cannot bind to %s because that IP address is not available on this host.\nSet GHOST_LISTEN to 127.0.0.1:<port> or 0.0.0.0:<port>.",
+			addr,
+		)
+	default:
+		return fmt.Sprintf(
+			"Cannot start the web server on %s: %v.\nCheck GHOST_LISTEN in your configuration.",
+			addr, err,
+		)
 	}
 }
 
@@ -218,7 +289,7 @@ func (c *controller) tick(ctx context.Context) {
 	remote, err := c.api.Player(pCtx)
 	pCancel()
 	if err != nil {
-		s.LastError = err.Error()
+		s.LastError = friendlyError(err)
 		slog.Warn("reading player state failed", "err", err)
 	} else {
 		if p := c.tr.observe(now, remote, c.cfg.DeviceName); p != nil {
@@ -253,7 +324,7 @@ func (c *controller) tick(ctx context.Context) {
 		err := c.sol.Pause(pauseCtx)
 		pauseCancel()
 		if err != nil {
-			s.LastError = "pause: " + err.Error()
+			s.LastError = "Could not pause the player. " + friendlyError(err)
 		}
 	}
 	// After a restart ghost may already be playing but has lost its place in
@@ -261,7 +332,7 @@ func (c *controller) tick(ctx context.Context) {
 	startedNow := d.Start || d.Mode == ModeAFK && !c.started
 	if startedNow {
 		if err := c.start(ctx, st.UserID, st.Settings, c.next(ctx, st.Settings)); err != nil {
-			s.LastError = "start: " + err.Error()
+			s.LastError = "Could not start playback. " + friendlyError(err)
 			slog.Warn("taking over playback failed", "err", err)
 		}
 	}
@@ -300,7 +371,7 @@ func (c *controller) advance(ctx context.Context, st State, s *Status, now time.
 				// playlist (seen live); playing the source again applies it.
 				c.fixedMix = false
 				if err := c.start(ctx, st.UserID, set, c.turn); err != nil {
-					s.LastError = "shuffle: " + err.Error()
+					s.LastError = "Could not update shuffle. " + friendlyError(err)
 				}
 				return
 			}
@@ -338,7 +409,7 @@ func (c *controller) advance(ctx context.Context, st State, s *Status, now time.
 		return
 	}
 	if err := c.start(ctx, st.UserID, set, c.next(ctx, set)); err != nil {
-		s.LastError = "next in queue: " + err.Error()
+		s.LastError = "Could not switch to the next item. " + friendlyError(err)
 		slog.Warn("moving to the next source failed", "err", err)
 	}
 }
@@ -458,7 +529,7 @@ func (c *controller) advanceMix(ctx context.Context, st State, s *Status, now ti
 		c.queueNext(ctx, st.Settings)
 	case c.turn.count(track, pos) && dry && c.turn.Songs > 1:
 		if err := c.start(ctx, st.UserID, st.Settings, c.next(ctx, st.Settings)); err != nil {
-			s.LastError = "next pool song: " + err.Error()
+			s.LastError = "Could not play the next pool song. " + friendlyError(err)
 		}
 	}
 }
