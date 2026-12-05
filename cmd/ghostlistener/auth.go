@@ -6,9 +6,13 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	_ "embed"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"html/template"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,6 +23,35 @@ import (
 	"sync"
 	"time"
 )
+
+//go:embed auth_error.html
+var authErrorHTML string
+
+type authErrorPage struct {
+	Title      string
+	Summary    string
+	Steps      []string
+	CopyLabel  string
+	CopyValue  string
+	ActionText string
+	ActionHref string
+}
+
+var authErrorTmpl = template.Must(template.New("auth_error.html").Parse(authErrorHTML))
+
+func renderAuthError(w http.ResponseWriter, status int, page authErrorPage) {
+	if page.ActionText == "" {
+		page.ActionText = "Back to ghostlistener"
+	}
+	if page.ActionHref == "" {
+		page.ActionHref = "/"
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	w.WriteHeader(status)
+	_ = authErrorTmpl.Execute(w, page)
+}
 
 const (
 	sessionCookie     = "gl_session"
@@ -194,8 +227,13 @@ func (a *Auth) allowAuthRequest(ip string) (bool, time.Duration) {
 func (a *Auth) limit(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if ok, wait := a.allowAuthRequest(clientIP(r)); !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())))
-			http.Error(w, "Too many sign-in attempts. Please wait a moment and try again.", http.StatusTooManyRequests)
+			secs := max(int(wait.Seconds()), 1)
+			w.Header().Set("Retry-After", strconv.Itoa(secs))
+			renderAuthError(w, http.StatusTooManyRequests, authErrorPage{
+				Title:   "Too many sign-in attempts",
+				Summary: fmt.Sprintf("Sign-in is paused for %d seconds to protect this server.", secs),
+				Steps:   []string{"Wait a few seconds, then go back and try signing in again."},
+			})
 			return
 		}
 		next(w, r)
@@ -223,39 +261,148 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	a.setCookiePath(w, cookieName, "", cookiePath, -time.Second)
 	cookieState := valueOf(c, err)
 	queryState := r.URL.Query().Get("state")
-	if cookieState == "" || queryState == "" || subtle.ConstantTimeCompare([]byte(cookieState), []byte(queryState)) != 1 {
-		http.Error(w, "Sign-in expired or was started elsewhere. Try again from the start page.", http.StatusBadRequest)
+	if cookieState == "" {
+		steps := []string{
+			fmt.Sprintf("Open ghostlistener using %s and start sign-in from there. Opening a different address (like localhost instead of 127.0.0.1, or http instead of https) stops the browser from sending the sign-in cookie.", a.cfg.BaseURL),
+		}
+		if a.secure() {
+			steps = append(steps, "If ghostlistener sits behind a reverse proxy (nginx, Caddy, or Cloudflare), make sure visitors reach it over HTTPS and cookies are forwarded.")
+		}
+		steps = append(steps, "Make sure cookies are enabled for this site, then try signing in again.")
+		renderAuthError(w, http.StatusBadRequest, authErrorPage{
+			Title:     "Sign-in cookie was missing",
+			Summary:   "Your browser did not send the sign-in cookie back after returning from Spotify, so ghostlistener could not verify this sign-in.",
+			CopyLabel: "Configured GHOST_BASE_URL",
+			CopyValue: a.cfg.BaseURL,
+			Steps:     steps,
+		})
+		return
+	}
+	if queryState == "" || subtle.ConstantTimeCompare([]byte(cookieState), []byte(queryState)) != 1 {
+		renderAuthError(w, http.StatusBadRequest, authErrorPage{
+			Title:   "Sign-in session did not match",
+			Summary: "This sign-in response does not match the browser session that started it. This can happen if you opened sign-in in two tabs or used an old link.",
+			Steps:   []string{"Go back to ghostlistener and click Continue with Spotify to start a fresh sign-in."},
+		})
 		return
 	}
 	verifier, ok := a.consumeOAuth(queryState)
 	if !ok {
-		http.Error(w, "Sign-in expired or was started elsewhere. Try again from the start page.", http.StatusBadRequest)
+		renderAuthError(w, http.StatusBadRequest, authErrorPage{
+			Title:   "Sign-in link expired",
+			Summary: "This sign-in attempt expired (links stay valid for 10 minutes) or was already used.",
+			Steps:   []string{"Go back to ghostlistener and click Continue with Spotify to start again."},
+		})
 		return
 	}
 	if e := r.URL.Query().Get("error"); e != "" {
-		http.Error(w, "Spotify sign-in was cancelled: "+e, http.StatusBadRequest)
+		if e == "access_denied" {
+			renderAuthError(w, http.StatusBadRequest, authErrorPage{
+				Title:   "Spotify sign-in was cancelled",
+				Summary: "You cancelled the Spotify permission prompt, so nothing was changed.",
+				Steps:   []string{"Go back and click Continue with Spotify whenever you are ready to link your account."},
+			})
+			return
+		}
+		renderAuthError(w, http.StatusBadRequest, authErrorPage{
+			Title:     "Spotify could not complete sign-in",
+			Summary:   fmt.Sprintf("Spotify returned an error (%s) before finishing sign-in.", e),
+			CopyLabel: "Required Redirect URI in your Spotify app",
+			CopyValue: a.cfg.RedirectURI(),
+			Steps: []string{
+				"Check that SPOTIFY_CLIENT_ID in your Docker, Podman, or .env config matches your app at developer.spotify.com.",
+				"Check that your Spotify app has the Redirect URI shown above, then try signing in again.",
+			},
+		})
 		return
 	}
 	code := r.URL.Query().Get("code")
 	if code == "" {
-		http.Error(w, "Spotify sign-in did not include an authorization code.", http.StatusBadRequest)
+		renderAuthError(w, http.StatusBadRequest, authErrorPage{
+			Title:   "Incomplete response from Spotify",
+			Summary: "Spotify redirected back without an authorization code, so sign-in could not finish.",
+			Steps:   []string{"Go back to ghostlistener and click Continue with Spotify to try again."},
+		})
 		return
 	}
 	tok, err := a.api.exchangeCode(r.Context(), code, verifier)
 	if err != nil {
 		slog.Error("token exchange failed", "err", err)
-		http.Error(w, "Spotify sign-in failed. Check that the redirect URI in your Spotify app is "+a.cfg.RedirectURI(), http.StatusBadGateway)
+		var oauthErr *spotifyOAuthError
+		switch {
+		case errors.As(err, &oauthErr) && oauthErr.Code == "invalid_client":
+			renderAuthError(w, http.StatusBadGateway, authErrorPage{
+				Title:   "Invalid Spotify Client ID",
+				Summary: "Spotify rejected the SPOTIFY_CLIENT_ID configured on this server.",
+				Steps: []string{
+					"Open your app at developer.spotify.com and copy its Client ID.",
+					"Update SPOTIFY_CLIENT_ID in your Docker, Podman, or .env config and restart ghostlistener.",
+					"Go back and try signing in again.",
+				},
+			})
+		case errors.As(err, &oauthErr) && oauthErr.Code == "invalid_grant":
+			renderAuthError(w, http.StatusBadGateway, authErrorPage{
+				Title:     "Spotify rejected the sign-in code",
+				Summary:   "This usually means the Redirect URI in your Spotify app does not match GHOST_BASE_URL, or the sign-in code was already used.",
+				CopyLabel: "Required Redirect URI in your Spotify app",
+				CopyValue: a.cfg.RedirectURI(),
+				Steps: []string{
+					"Open your app settings at developer.spotify.com and add the exact Redirect URI above.",
+					"Save the changes in Spotify, then go back and click Continue with Spotify again.",
+				},
+			})
+		default:
+			renderAuthError(w, http.StatusBadGateway, authErrorPage{
+				Title:     "Could not finish signing in with Spotify",
+				Summary:   "Ghostlistener could not exchange your sign-in code with accounts.spotify.com.",
+				CopyLabel: "Required Redirect URI in your Spotify app",
+				CopyValue: a.cfg.RedirectURI(),
+				Steps: []string{
+					"Check that the ghostlistener container has internet access and working DNS.",
+					"Make sure your Spotify app has the Redirect URI above, then go back and try again.",
+				},
+			})
+		}
 		return
 	}
 	me, err := meWithToken(r.Context(), a.api.http, tok.Access)
 	if err != nil {
 		slog.Error("reading Spotify profile failed", "err", err)
-		http.Error(w, "Could not read your Spotify profile.", http.StatusBadGateway)
+		var apiErr *spotifyAPIError
+		if errors.As(err, &apiErr) && apiErr.Status == http.StatusForbidden {
+			renderAuthError(w, http.StatusBadGateway, authErrorPage{
+				Title:   "Spotify blocked this account from your app",
+				Summary: "Spotify refused to read your profile (HTTP 403). Apps in Spotify Development Mode only allow accounts listed in User Management, and the app owner must have Spotify Premium.",
+				Steps: []string{
+					"Open your app at developer.spotify.com and go to User Management.",
+					"Add the email address for this Spotify account.",
+					"Confirm that the Spotify account owning the developer app has an active Premium plan, then try signing in again.",
+				},
+			})
+			return
+		}
+		renderAuthError(w, http.StatusBadGateway, authErrorPage{
+			Title:   "Could not read your Spotify profile",
+			Summary: "Spotify did not return your account details after sign-in.",
+			Steps: []string{
+				"Check the ghostlistener container logs for details.",
+				"Wait a moment and try signing in again.",
+			},
+		})
 		return
 	}
 	if !slices.Contains(a.cfg.AllowedUsers, me.ID) {
 		slog.Warn("sign-in refused: not on allowlist", "user", me.ID)
-		http.Error(w, fmt.Sprintf("Spotify user %q is not allowed here. Add it to GHOST_ALLOWED_USERS.", me.ID), http.StatusForbidden)
+		renderAuthError(w, http.StatusForbidden, authErrorPage{
+			Title:     "This Spotify account is not allowed",
+			Summary:   "You signed in with a Spotify account that is not listed in GHOST_ALLOWED_USERS.",
+			CopyLabel: "Your Spotify user ID",
+			CopyValue: me.ID,
+			Steps: []string{
+				"Copy the Spotify user ID above (not your display name or email) into GHOST_ALLOWED_USERS in your Docker, Podman, or .env config.",
+				"Restart ghostlistener, then go back and sign in again.",
+			},
+		})
 		return
 	}
 	// One linked account; the first allowed user to sign in owns
@@ -263,7 +410,14 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	// removed from GHOST_ALLOWED_USERS, let an allowed user take over.
 	if cur := a.store.Get().UserID; cur != "" && cur != me.ID && slices.Contains(a.cfg.AllowedUsers, cur) {
 		slog.Warn("sign-in refused: another account is linked", "user", me.ID)
-		http.Error(w, "This ghostlistener is linked to another Spotify account.", http.StatusForbidden)
+		renderAuthError(w, http.StatusForbidden, authErrorPage{
+			Title:   "Another Spotify account is already linked",
+			Summary: "This ghostlistener server is already linked to a different Spotify account. One server manages one account at a time.",
+			Steps: []string{
+				"Sign in with the Spotify account that is already linked to this server.",
+				"Or, to switch accounts, remove the old user ID from GHOST_ALLOWED_USERS, restart ghostlistener, and sign in again.",
+			},
+		})
 		return
 	}
 	linkedOther := false
@@ -273,12 +427,27 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		}
 	})
 	if err != nil {
-		http.Error(w, "Could not save your sign-in.", http.StatusInternalServerError)
+		slog.Error("saving sign-in failed", "err", err)
+		renderAuthError(w, http.StatusInternalServerError, authErrorPage{
+			Title:   "Could not save your sign-in",
+			Summary: "Ghostlistener verified your Spotify account, but could not write state.json to disk.",
+			Steps: []string{
+				"Check the ghostlistener container logs for the exact disk error.",
+				"Make sure the mounted /data folder has free space and is writable by UID 65532 (in rootless Podman, set UserNS=keep-id:uid=65532,gid=65532 and :Z if SELinux is enabled).",
+			},
+		})
 		return
 	}
 	if linkedOther {
 		slog.Warn("sign-in refused: another account is linked", "user", me.ID)
-		http.Error(w, "This ghostlistener is linked to another Spotify account.", http.StatusForbidden)
+		renderAuthError(w, http.StatusForbidden, authErrorPage{
+			Title:   "Another Spotify account is already linked",
+			Summary: "This ghostlistener server is already linked to a different Spotify account. One server manages one account at a time.",
+			Steps: []string{
+				"Sign in with the Spotify account that is already linked to this server.",
+				"Or, to switch accounts, remove the old user ID from GHOST_ALLOWED_USERS, restart ghostlistener, and sign in again.",
+			},
+		})
 		return
 	}
 	slog.Info("signed in", "user", me.ID)
@@ -373,7 +542,13 @@ func meWithToken(ctx context.Context, c *http.Client, access string) (Me, error)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return m, fmt.Errorf("GET /me: %s", resp.Status)
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return m, &spotifyAPIError{
+			Status:  resp.StatusCode,
+			Method:  http.MethodGet,
+			Path:    "me",
+			Message: parseSpotifyAPIMessage(b),
+		}
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
 		return m, err

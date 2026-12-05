@@ -328,3 +328,101 @@ func TestCallbackRelinkAndLinkedOtherNoWrite(t *testing.T) {
 		t.Fatalf("relink did not update state: user=%q refresh=%q", st.UserID, st.Token.Refresh)
 	}
 }
+
+func TestCallbackActionableErrorPages(t *testing.T) {
+	store, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{ClientID: "cid", BaseURL: "https://ghost.example.com", AllowedUsers: []string{"alice"}}
+
+	startLogin := func(a *Auth) *http.Cookie {
+		w := httptest.NewRecorder()
+		a.login(w, httptest.NewRequest("GET", "/login", nil))
+		return w.Result().Cookies()[0]
+	}
+
+	// 1. Missing OAuth cookie explains GHOST_BASE_URL and sets CSP.
+	aMissing := &Auth{cfg: cfg, store: store, api: newAPI(cfg, store)}
+	rec := httptest.NewRecorder()
+	aMissing.callback(rec, httptest.NewRequest("GET", "/callback?state=abc&code=123", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing cookie status = %d, want 400", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Fatalf("missing cookie Content-Type = %q, want text/html", ct)
+	}
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") {
+		t.Fatalf("missing cookie CSP = %q", csp)
+	}
+	if !strings.Contains(rec.Body.String(), "https://ghost.example.com") {
+		t.Fatalf("missing cookie page did not show GHOST_BASE_URL")
+	}
+
+	// 2. Token exchange invalid_client points to SPOTIFY_CLIENT_ID.
+	apiInvalidClient := newAPI(cfg, store)
+	apiInvalidClient.http = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusBadRequest,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"error":"invalid_client","error_description":"Invalid client"}`)),
+		}, nil
+	})}
+	aClient := &Auth{cfg: cfg, store: store, api: apiInvalidClient}
+	c := startLogin(aClient)
+	req := httptest.NewRequest("GET", "/callback?state="+c.Value+"&code=abc", nil)
+	req.Header.Set("Cookie", c.Name+"="+c.Value)
+	rec = httptest.NewRecorder()
+	aClient.callback(rec, req)
+	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "SPOTIFY_CLIENT_ID") {
+		t.Fatalf("invalid_client: code=%d body=%q", rec.Code, rec.Body.String())
+	}
+
+	// 3. GET /me 403 explains Development Mode User Management.
+	apiDevMode := newAPI(cfg, store)
+	apiDevMode.http = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.String() == tokenURL {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"access_token":"a","refresh_token":"r","expires_in":3600}`)),
+			}, nil
+		}
+		return &http.Response{
+			StatusCode: http.StatusForbidden,
+			Body:       io.NopCloser(strings.NewReader(`User not registered in the Developer Dashboard`)),
+		}, nil
+	})}
+	aDev := &Auth{cfg: cfg, store: store, api: apiDevMode}
+	c = startLogin(aDev)
+	req = httptest.NewRequest("GET", "/callback?state="+c.Value+"&code=abc", nil)
+	req.Header.Set("Cookie", c.Name+"="+c.Value)
+	rec = httptest.NewRecorder()
+	aDev.callback(rec, req)
+	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "User Management") {
+		t.Fatalf("dev mode 403: code=%d body=%q", rec.Code, rec.Body.String())
+	}
+
+	// 4. Not on allowlist escapes user ID and shows GHOST_ALLOWED_USERS.
+	apiWrongUser := newAPI(cfg, store)
+	apiWrongUser.http = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		body := `{"id":"<bob>","display_name":"Bob"}`
+		if r.URL.String() == tokenURL {
+			body = `{"access_token":"a","refresh_token":"r","expires_in":3600}`
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(body)),
+		}, nil
+	})}
+	aUser := &Auth{cfg: cfg, store: store, api: apiWrongUser}
+	c = startLogin(aUser)
+	req = httptest.NewRequest("GET", "/callback?state="+c.Value+"&code=abc", nil)
+	req.Header.Set("Cookie", c.Name+"="+c.Value)
+	rec = httptest.NewRecorder()
+	aUser.callback(rec, req)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "&lt;bob&gt;") || !strings.Contains(rec.Body.String(), "GHOST_ALLOWED_USERS") {
+		t.Fatalf("not allowed: code=%d body=%q", rec.Code, rec.Body.String())
+	}
+}

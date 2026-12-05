@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{.Title}} | ghostlistener</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--background: #000000;
+			--card: #121212;
+			--elevated: #1f1f1f;
+			--border: #2a2a2a;
+			--foreground: #ffffff;
+			--muted-foreground: #b3b3b3;
+			--primary: #a970ff;
+			--primary-foreground: #000000;
+			--primary-text: #c4a1ff;
+			--destructive: #f15e6c;
+			--destructive-bg: rgb(241 94 108 / 0.14);
+		}
+
+		* {
+			box-sizing: border-box;
+		}
+
+		body {
+			margin: 0;
+			min-height: 100dvh;
+			display: grid;
+			place-items: center;
+			padding: 1.5rem;
+			background: var(--background);
+			color: var(--foreground);
+			font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+			line-height: 1.5;
+		}
+
+		main {
+			width: 100%;
+			max-width: 34rem;
+			background: var(--card);
+			border: 1px solid var(--border);
+			border-radius: 0.75rem;
+			padding: 2rem;
+		}
+
+		.alert {
+			display: flex;
+			align-items: flex-start;
+			gap: 0.75rem;
+			padding: 0.875rem 1rem;
+			margin: 0 0 1.25rem;
+			border-radius: 0.5rem;
+			background: var(--destructive-bg);
+		}
+
+		.alert-icon {
+			flex: none;
+			width: 1.25rem;
+			height: 1.25rem;
+			margin-top: 0.125rem;
+			color: var(--destructive);
+		}
+
+		.alert-body {
+			min-width: 0;
+		}
+
+		h1 {
+			margin: 0 0 0.25rem;
+			font-size: 1.25rem;
+			line-height: 1.3;
+			letter-spacing: -0.02em;
+			color: var(--foreground);
+		}
+
+		.summary {
+			margin: 0;
+			font-size: 0.9375rem;
+			color: #e5e5e5;
+		}
+
+		.copy-box {
+			margin: 0 0 1.25rem;
+			padding: 0.75rem 1rem;
+			background: var(--elevated);
+			border: 1px solid var(--border);
+			border-radius: 0.5rem;
+		}
+
+		.copy-label {
+			display: block;
+			font-size: 0.8125rem;
+			color: var(--muted-foreground);
+			margin-bottom: 0.25rem;
+		}
+
+		code {
+			display: block;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+			font-size: 0.875rem;
+			color: var(--primary-text);
+			word-break: break-all;
+		}
+
+		.steps {
+			margin: 0 0 1.5rem;
+			padding-left: 1.25rem;
+			color: var(--muted-foreground);
+		}
+
+		.steps li + li {
+			margin-top: 0.5rem;
+		}
+
+		.btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-height: 2.75rem;
+			padding: 0 1.25rem;
+			border-radius: 9999px;
+			background: var(--primary);
+			color: var(--primary-foreground);
+			font-weight: 700;
+			font-size: 0.9375rem;
+			text-decoration: none;
+		}
+
+		.btn:hover {
+			filter: brightness(1.08);
+		}
+
+		.btn:focus-visible {
+			outline: 2px solid var(--foreground);
+			outline-offset: 3px;
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<div class="alert" role="alert">
+			<svg class="alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<circle cx="12" cy="12" r="10"></circle>
+				<line x1="12" y1="8" x2="12" y2="12"></line>
+				<line x1="12" y1="16" x2="12.01" y2="16"></line>
+			</svg>
+			<div class="alert-body">
+				<h1>{{.Title}}</h1>
+				<p class="summary">{{.Summary}}</p>
+			</div>
+		</div>
+		{{- if .CopyValue}}
+		<div class="copy-box">
+			{{- if .CopyLabel}}<span class="copy-label">{{.CopyLabel}}</span>{{end}}
+			<code>{{.CopyValue}}</code>
+		</div>
+		{{- end}}
+		{{- if .Steps}}
+		<ol class="steps">
+			{{- range .Steps}}
+			<li>{{.}}</li>
+			{{- end}}
+		</ol>
+		{{- end}}
+		<a class="btn" href="{{.ActionHref}}">{{.ActionText}}</a>
+	</main>
+</body>
+</html>
