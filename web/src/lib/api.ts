@@ -42,6 +42,10 @@ export interface Status {
 	turn?: { uri: string; queued: boolean; pool: boolean; song: number; songs?: number };
 	/** A newer ghostlistener release than the one running. */
 	update?: { version: string; url: string };
+	/** The running build, such as v1.2.3, or "dev" for a build from source. */
+	version: string;
+	/** Release notes for the running version; missing for a dev build. */
+	version_url?: string;
 	updated_at: string;
 }
 
