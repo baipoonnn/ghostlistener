@@ -513,7 +513,13 @@ func (a *API) Playlists(ctx context.Context) ([]Playlist, error) {
 		if _, err := a.do(ctx, http.MethodGet, path, &page); err != nil {
 			return all, err
 		}
-		all = append(all, page.Items...)
+		for _, p := range page.Items {
+			// Spotify sends null for some unavailable playlists. Left in, one would
+			// show up nameless, and its empty URI means Liked Songs to the dashboard.
+			if p.URI != "" {
+				all = append(all, p)
+			}
+		}
 		path = strings.TrimPrefix(page.Next, apiBase)
 	}
 	return all, nil
