@@ -2,37 +2,31 @@ import type { Status } from './api.js';
 import type { NowPlaying } from './track.js';
 import { countdown } from './format.js';
 
-const APP = 'ghostlistener';
-
-function song(np: NowPlaying) {
-	return np.artists ? `${np.title} – ${np.artists}` : np.title;
-}
-
-/** What ghost is doing, short enough to read in a narrow browser tab. */
+/**
+ * What ghost is doing, short enough to read in a narrow browser tab. The tag in
+ * brackets says who is playing; only ghost's own songs are named.
+ */
 function state(status: Status, np: NowPlaying | null, takeoverIn: number): string {
 	switch (status.mode) {
 		case 'afk':
-			if (np?.ghost) return np.playing ? `Ghost: ${song(np)}` : 'Ghost paused';
-			return 'Ghost is listening';
+			if (np?.ghost) return np.playing ? `[ghost] ${np.title}` : '[ghost] Paused';
+			return '[ghost] Playing';
 		case 'user':
-			return np && !np.ghost && np.playing ? `You: ${song(np)}` : "You're listening";
+			return '[you] Ghost is waiting';
 		case 'idle':
-			return takeoverIn > 0 ? `Ghost in ${countdown(takeoverIn)}` : 'Ghost taking over';
+			return takeoverIn > 0 ? `[idle] Ghost starts in ${countdown(takeoverIn)}` : '[idle] Ghost is starting';
 		case 'off':
-			return 'Ghost is off';
+			return '[off] Ghost is off';
 		case 'player_down':
-			return status.soloist.connected ? 'Pair the player' : 'Player offline';
+			return status.soloist.connected ? '[!] Pair the player' : '[!] Player is offline';
 		case 'not_linked':
-			return 'Sign in to Spotify';
+			return '[!] Sign in to Spotify';
 		default:
-			return "Can't reach Spotify";
+			return "[!] Can't reach Spotify";
 	}
 }
 
-/**
- * The browser tab's title. The state comes first so it still reads when the tab
- * is narrow; the app name stays last so the tab can be found.
- */
+/** The browser tab's title. The favicon marks the tab, so the app name only shows before the first status. */
 export function tabTitle(
 	status: Status | null,
 	np: NowPlaying | null,
@@ -40,6 +34,6 @@ export function tabTitle(
 	lostConnection: boolean
 ): string {
 	// A stale status would claim something that may no longer be true.
-	if (lostConnection) return `Connection lost · ${APP}`;
-	return status ? `${state(status, np, takeoverIn)} · ${APP}` : APP;
+	if (lostConnection) return '[!] Connection lost';
+	return status ? state(status, np, takeoverIn) : 'ghostlistener';
 }
