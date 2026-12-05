@@ -5,6 +5,8 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import QueueList from './queue-list.svelte';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
+	import CirclePlayIcon from '@lucide/svelte/icons/circle-play';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { app } from '#lib/app.svelte.js';
 	import { countdown } from '#lib/format.js';
 
@@ -84,6 +86,15 @@
 		{/if}
 	{:else}
 		<div class="flex flex-col gap-1">
+			{#if status.mode === 'player_down'}
+				<p class="flex items-center gap-1.5 text-sm font-bold {status.soloist.connected ? 'text-primary-text' : 'text-destructive'}">
+					{#if status.soloist.connected}
+						<CirclePlayIcon class="size-4" /> One step left before ghost can play
+					{:else}
+						<TriangleAlertIcon class="size-4" /> Ghost can't play until the player is back
+					{/if}
+				</p>
+			{/if}
 			<h2 id="{uid}-ghost-title" class="text-2xl font-bold tracking-tight">
 				{#if status.mode === 'idle' && left > 0}
 					Taking over in <time class="tabular-nums">{countdown(left)}</time>
