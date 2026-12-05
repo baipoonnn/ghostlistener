@@ -204,6 +204,14 @@
 	background-color: var(--primary);
 	color: var(--primary-foreground);
 }
+/* driver.css loads after this file and lightens hovered and focused buttons
+   to #f7f7f7, so these rules carry an extra class to win. */
+.ghost-tour .driver-popover-footer-btn.driver-popover-prev-btn:is(:hover, :focus-visible) {
+	background-color: #3a3a3a;
+}
+.ghost-tour .driver-popover-footer-btn.driver-popover-next-btn:is(:hover, :focus-visible) {
+	background-color: var(--primary-text);
+}
 .ghost-tour .driver-popover-footer-btn:focus-visible {
 	outline: 2px solid var(--ring);
 	outline-offset: 2px;
