@@ -48,7 +48,7 @@
 		<NowPlayingPanel compact />
 	</div>
 
-	<div data-tour="stats">
+	<div class="flex flex-col gap-8" data-tour="stats">
 	{#await statsModule}
 		<Skeleton class="h-64 w-full rounded-lg" />
 	{:then { default: StatsSections }}
