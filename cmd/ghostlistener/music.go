@@ -8,7 +8,6 @@ package main
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -17,6 +16,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -289,7 +290,18 @@ func (m *Music) Pair(reqCtx context.Context, userID string) (*PairCode, error) {
 		cancel()
 		return nil, fmt.Errorf("Spotify did not issue a code: %w", err)
 	}
-	code := &PairCode{URL: cmp.Or(da.VerificationURIComplete, da.VerificationURI), Code: da.UserCode, ExpiresAt: da.Expiry}
+	pairURL := ""
+	for _, cand := range []string{da.VerificationURIComplete, da.VerificationURI} {
+		if validPairURL(cand) {
+			pairURL = cand
+			break
+		}
+	}
+	if pairURL == "" {
+		cancel()
+		return nil, errors.New("Spotify returned an invalid verification URL")
+	}
+	code := &PairCode{URL: pairURL, Code: da.UserCode, ExpiresAt: da.Expiry}
 	m.mu.Lock()
 	if pairCtx.Err() != nil {
 		m.mu.Unlock()
@@ -450,4 +462,13 @@ func (rt ctxRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 		base = http.DefaultTransport
 	}
 	return base.RoundTrip(r.Clone(rt.ctx))
+}
+
+func validPairURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return host == "spotify.com" || strings.HasSuffix(host, ".spotify.com")
 }

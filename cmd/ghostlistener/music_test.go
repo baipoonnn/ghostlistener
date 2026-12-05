@@ -423,3 +423,62 @@ func TestMusicGIDLengthValidation(t *testing.T) {
 		t.Fatalf("Tracks(artist) = (%v, %v), want [%s]", gotArtist, err, wantURI)
 	}
 }
+
+func TestMusicPairValidatesVerificationURL(t *testing.T) {
+	cases := []struct {
+		name     string
+		complete string
+		basic    string
+		wantURL  string
+		wantOK   bool
+	}{
+		{"valid complete", "https://accounts.spotify.com/pair?code=ABC", "https://spotify.com/pair", "https://accounts.spotify.com/pair?code=ABC", true},
+		{"fallback to valid basic", "javascript:alert(1)", "https://spotify.com/pair", "https://spotify.com/pair", true},
+		{"reject http", "http://accounts.spotify.com/pair", "http://spotify.com/pair", "", false},
+		{"reject javascript", "javascript:alert(1)", "", "", false},
+		{"reject untrusted host", "https://evil.example/pair", "https://spotify.com.evil.example/pair", "", false},
+		{"reject empty", "", "", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, err := openStore(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := newMusic(store)
+			m.http = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				if r.URL.Path == "/oauth2/device/authorize" {
+					rec := httptest.NewRecorder()
+					rec.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(rec).Encode(map[string]any{
+						"device_code":               "dev-1",
+						"user_code":                 "CODE-1",
+						"verification_uri":          tc.basic,
+						"verification_uri_complete": tc.complete,
+						"expires_in":                600,
+						"interval":                  60,
+					})
+					return rec.Result(), nil
+				}
+				<-r.Context().Done()
+				return nil, r.Context().Err()
+			})}
+
+			code, err := m.Pair(context.Background(), "alice")
+			if tc.wantOK {
+				if err != nil || code == nil || code.URL != tc.wantURL {
+					t.Fatalf("Pair() = (%+v, %v), want URL %q", code, err, tc.wantURL)
+				}
+				_ = m.Unlink()
+			} else {
+				if err == nil {
+					_ = m.Unlink()
+					t.Fatalf("Pair() succeeded with %+v, want error", code)
+				}
+				if m.Status().Pairing != nil {
+					t.Fatalf("Status().Pairing = %+v, want nil on rejected URL", m.Status().Pairing)
+				}
+			}
+		})
+	}
+}
