@@ -15,7 +15,7 @@ type Step = { target?: string; title: string; text: string };
 function steps(): Step[] {
 	const libraryAction = app.opensPlaylists
 		? 'Tap a playlist to browse it.'
-		: 'Tap a playlist to play it.';
+		: 'Tap a playlist and ghost plays it, or adds it to the pool in Pool mode.';
 	const libraryToggle = 'The button on the right adds or removes it from your queue or pool.';
 	return [
 		{
