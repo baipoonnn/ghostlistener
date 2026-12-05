@@ -7,6 +7,18 @@
 	// Links the music connection: Spotify shows a code, the user approves it on
 	// any device signed in to the same account. Status polling shows the result.
 	const music = $derived(app.status?.music);
+	const pairingUrl = $derived.by(() => {
+		const raw = music?.pairing?.url;
+		if (!raw) return null;
+		try {
+			const u = new URL(raw);
+			if (u.protocol !== 'https:') return null;
+			if (u.hostname !== 'spotify.com' && !u.hostname.endsWith('.spotify.com')) return null;
+			return u.toString();
+		} catch {
+			return null;
+		}
+	});
 	let busy = $state(false);
 	let error = $state('');
 
@@ -33,9 +45,13 @@
 				Open the link while signed in to this Spotify account. If it asks, enter
 				<strong class="font-mono text-base tracking-widest text-foreground">{music.pairing.code}</strong>.
 			</p>
-			<Button href={music.pairing.url} target="_blank" rel="noreferrer" size="sm" class="self-start rounded-full">
-				Open Spotify <ExternalLinkIcon />
-			</Button>
+			{#if pairingUrl}
+				<Button href={pairingUrl} target="_blank" rel="noreferrer" size="sm" class="self-start rounded-full">
+					Open Spotify <ExternalLinkIcon />
+				</Button>
+			{:else}
+				<p class="text-destructive">Invalid pairing link received from server.</p>
+			{/if}
 			<p class="text-xs text-muted-foreground" role="status">Waiting for approval…</p>
 		{:else}
 			<p class="font-bold">See every playlist</p>
