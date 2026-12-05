@@ -282,7 +282,11 @@ class App {
 	 * Applies a settings change at once and saves it. Saves run one at a time, so
 	 * quick taps can't land out of order; a refused save reloads the server's copy.
 	 */
-	save(change: Partial<Settings> | ((current: Settings) => Partial<Settings> | null), done?: string) {
+	save(
+		change: Partial<Settings> | ((current: Settings) => Partial<Settings> | null),
+		done?: string,
+		undo?: () => void
+	) {
 		if (!this.settings || this.auth === 'out') return;
 		const optimistic = typeof change === 'function' ? change(this.settings) : change;
 		if (!optimistic) return;
@@ -301,7 +305,7 @@ class App {
 				const saved = await api.saveSettings(next);
 				this.#savedSettings = saved;
 				if (this.#pendingSaves === 1) this.settings = saved;
-				if (done) toast.success(done);
+				if (done) toast.success(done, undo && { action: { label: 'Undo', onClick: undo } });
 				shouldRefresh = true;
 			} catch (e) {
 				if (e instanceof SignedOut) {
@@ -358,8 +362,13 @@ class App {
 	}
 
 	clearQueue() {
-		if (this.pooled) this.save({ pool: [] }, 'Cleared the pool');
-		else this.save({ queue: [] }, 'Cleared the queue');
+		if (this.pooled) {
+			const pool = this.settings?.pool ?? [];
+			this.save({ pool: [] }, 'Cleared the pool', () => this.save({ pool }, 'Pool restored'));
+		} else {
+			const queue = this.settings?.queue ?? [];
+			this.save({ queue: [] }, 'Cleared the queue', () => this.save({ queue }, 'Queue restored'));
+		}
 	}
 
 	/** Moves a queue entry up (-1) or down (+1), without crossing the active playing entry. */
