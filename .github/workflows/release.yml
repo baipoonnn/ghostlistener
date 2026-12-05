@@ -1,18 +1,31 @@
 name: release
 
-# Pushing a tag like v1.2.3 publishes ghcr.io/<owner>/ghostlistener:1.2.3 and :latest.
-# Soloist is never published: Spotify doesn't allow redistributing it.
+# Pushing a tag like v1.2.3 publishes both images as :1.2.3 and :latest, then
+# creates the GitHub release. Servers running Watchtower or Podman auto-update
+# pick up :latest from there.
 on:
   push:
     tags: ['v*']
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  image:
+  images:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - name: ghostlistener
+            context: .
+            file: Dockerfile
+          # Holds no Spotify code: Soloist is downloaded when the container starts.
+          - name: ghostlistener-soloist
+            context: deploy/soloist
+            file: deploy/soloist/Containerfile
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
@@ -24,15 +37,29 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/ghostlistener
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
           tags: |
             type=semver,pattern={{version}}
             type=raw,value=latest
       - uses: docker/build-push-action@v7
         with:
-          context: .
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           # Soloist only ships for x86_64, so that is the only platform worth building.
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  release:
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --verify-tag --generate-notes --title "$TAG"
