@@ -61,7 +61,7 @@ client ID and create a Soloist API key.
          # Log plays in the host's time zone, not UTC.
          - /etc/localtime:/etc/localtime:ro
        labels:
-         # Lets WUD install new releases (see Updates).
+         # Lets the wud service below install new releases.
          - wud.watch=true
          - wud.watch.digest=true
        depends_on:
@@ -78,9 +78,20 @@ client ID and create a Soloist API key.
        volumes:
          - soloist-data:/data
        labels:
-         # Lets WUD install new releases (see Updates).
+         # Lets the wud service below install new releases.
          - wud.watch=true
          - wud.watch.digest=true
+       restart: unless-stopped
+
+     # Installs new ghostlistener releases: it checks GHCR for newer images and
+     # recreates the two services above. It touches nothing else on the host.
+     wud:
+       image: getwud/wud
+       environment:
+         WUD_WATCHER_LOCAL_WATCHBYDEFAULT: "false"
+         WUD_TRIGGER_DOCKER_LOCAL_PRUNE: "true"
+       volumes:
+         - /var/run/docker.sock:/var/run/docker.sock
        restart: unless-stopped
 
    volumes:
@@ -116,27 +127,14 @@ containers.
 
 <h2 id="updates"><img src="docs/images/sections/updates.svg" alt="Updates" width="100%"></h2>
 
-Each release publishes new images. To install them automatically, add
-[WUD](https://getwud.app) to `compose.yaml`. With this setup it only watches
-containers labelled `wud.watch=true`, which both ghostlistener services are,
-and recreates them when a new image is out:
+Updates install themselves. The `wud` service in the compose file
+([WUD](https://getwud.app)) checks for new ghostlistener images, pulls them
+and recreates the containers. It only touches containers labelled
+`wud.watch=true`. Soloist also moves to Spotify's newest build on its own.
 
-```yaml
-  wud:
-    image: getwud/wud
-    environment:
-      WUD_WATCHER_LOCAL_WATCHBYDEFAULT: "false"
-      WUD_TRIGGER_DOCKER_LOCAL_PRUNE: "true"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    restart: unless-stopped
-```
-
-WUD also has a web UI on port 3000 that lists the updates it found.
-
-To update by hand instead, run `docker compose pull && docker compose up -d`.
-With Podman, `systemctl --user enable --now podman-auto-update.timer` does the
-same.
+To update by hand instead, remove the `wud` service and run
+`docker compose pull && docker compose up -d`. With Podman,
+`systemctl --user enable --now podman-auto-update.timer` does the same.
 
 <h2 id="configuration"><img src="docs/images/sections/configuration.svg" alt="Configuration" width="100%"></h2>
 
