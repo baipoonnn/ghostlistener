@@ -262,3 +262,20 @@ func TestFriendlyErrorSanitizesAndExplains(t *testing.T) {
 		}
 	}
 }
+
+// Spotify can return null entries in the playlist list; they must not show up
+// as nameless playlists, whose empty URI the dashboard reads as Liked Songs.
+func TestPlaylistsSkipsNullEntries(t *testing.T) {
+	a, _ := newTestAPI(t, roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		rec := httptest.NewRecorder()
+		fmt.Fprint(rec, `{"items":[null,{"uri":"spotify:playlist:abc","name":"Mix"},null],"next":null}`)
+		return rec.Result(), nil
+	}))
+	got, err := a.Playlists(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].URI != "spotify:playlist:abc" {
+		t.Fatalf("Playlists() = %+v, want only spotify:playlist:abc", got)
+	}
+}
