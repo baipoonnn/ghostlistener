@@ -22,6 +22,10 @@ updates:
       npm:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # svelte-check doesn't run on the TypeScript 7 compiler yet; move majors by hand.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directories: ["/", "/deploy/soloist"]
@@ -30,6 +34,10 @@ updates:
     commit-message:
       prefix: build
       include: scope
+    ignore:
+      # Stay on Node LTS releases; odd majors never get long-term support.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
