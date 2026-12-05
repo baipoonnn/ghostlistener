@@ -1,3 +1,3 @@
-# allow crawling everything by default
+# block crawling on this private dashboard
 User-agent: *
-Disallow:
+Disallow: /

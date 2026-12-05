@@ -19,11 +19,13 @@
 	const queued = $derived(app.queued(t.uri));
 	const playing = $derived(app.playingUri === t.uri);
 
+	const albumName = $derived(t.album_name ?? t.name);
+
 	function playAlbum() {
 		if (!t.album_uri) return;
 		app.play(
-			{ uri: t.album_uri, name: t.album_name ?? t.name, image: t.album_image },
-			`Ghost will play ${t.album_name}, the album with ${t.name}`
+			{ uri: t.album_uri, name: albumName, image: t.album_image },
+			`Ghost will play ${albumName}, the album with ${t.name}`
 		);
 	}
 </script>
@@ -38,7 +40,7 @@
 	<button
 		type="button"
 		class="absolute inset-0 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-foreground"
-		aria-label="Play {t.album_name}, the album with {t.name}, with ghost"
+		aria-label="Play {albumName}, the album with {t.name}, with ghost"
 		onclick={playAlbum}
 	></button>
 	{#if index !== undefined}

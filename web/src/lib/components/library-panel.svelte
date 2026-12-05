@@ -97,7 +97,7 @@
 		{:else if shown.length === 0}
 			<li class="p-2 text-sm text-muted-foreground">No playlist matches “{query}”.</li>
 		{/if}
-		{#each shown as p (p.uri)}
+		{#each shown as p, i (`${p.uri}:${i}`)}
 			{@const chosen = app.isContext(p.uri)}
 			{@const queued = app.queued(p.uri)}
 			<li class="group relative flex items-center">

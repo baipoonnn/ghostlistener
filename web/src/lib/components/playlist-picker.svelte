@@ -20,7 +20,7 @@
 		{:else}
 			<Command.Empty>No playlist with that name.</Command.Empty>
 			<Command.Group heading="Your playlists">
-				{#each app.playlists as p (p.uri)}
+				{#each app.playlists as p, i (`${p.uri}:${i}`)}
 					<Command.Item
 						value={`${p.name} ${p.owner ?? ''} ${p.uri}`}
 						class="gap-3 py-2"

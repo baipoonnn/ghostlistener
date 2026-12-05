@@ -31,6 +31,7 @@
 	];
 
 	let more = $state({ tracks: false, artists: false, recent: false });
+	let failedArtistImages = $state<Record<string, boolean>>({});
 
 	// Minutes until a day passes two hours, so short days still show a bar.
 	const unit = $derived(
@@ -227,12 +228,15 @@
 		<ul class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
 			{#each more.artists ? stats.top_artists : stats.top_artists.slice(0, 6) as a (a.name)}
 				<li class="relative flex flex-col gap-3 rounded-md p-3 hover:bg-white/10">
-					{#if a.image}
+					{#if a.image && !failedArtistImages[a.image]}
 						<img
 							src={a.image}
 							alt=""
 							loading="lazy"
 							class="aspect-square w-full rounded-full object-cover shadow-lg shadow-black/40"
+							onerror={() => {
+								if (a.image) failedArtistImages[a.image] = true;
+							}}
 						/>
 					{:else}
 						<span
