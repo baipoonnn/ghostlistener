@@ -315,17 +315,17 @@ func TestCallbackRelinkAndLinkedOtherNoWrite(t *testing.T) {
 		t.Fatalf("stored UserID changed to %q", got)
 	}
 
-	// Case 2: alice removed from AllowedUsers -> bob can re-link.
+	// Case 2: alice removed from AllowedUsers -> bob is still refused; her data stays hers.
 	cfgBob := Config{ClientID: "cid", BaseURL: "http://127.0.0.1:8080", AllowedUsers: []string{"bob"}}
 	apiBob := newAPI(cfgBob, store)
 	apiBob.http = &http.Client{Transport: stubTransport}
 	aBob := &Auth{cfg: cfgBob, store: store, api: apiBob}
 	rec = runCallback(aBob)
-	if rec.Code != http.StatusFound {
-		t.Fatalf("bob relink after alice removed: got %d, want 302 (%s)", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("bob after alice removed: got %d, want 403 (%s)", rec.Code, rec.Body.String())
 	}
-	if st := store.Get(); st.UserID != "bob" || st.Token.Refresh != "bob-refresh" {
-		t.Fatalf("relink did not update state: user=%q refresh=%q", st.UserID, st.Token.Refresh)
+	if st := store.Get(); st.UserID != "alice" || st.Token.Refresh != "old-r" {
+		t.Fatalf("takeover changed state: user=%q refresh=%q", st.UserID, st.Token.Refresh)
 	}
 }
 

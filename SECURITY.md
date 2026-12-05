@@ -10,9 +10,11 @@ and how to reproduce it.
 
 - Sign-in is Spotify OAuth (Authorization Code with PKCE). The first user in
   `GHOST_ALLOWED_USERS` to sign in becomes the linked account, and only that
-  account gets in. Both checks run on every request. To hand the server to a
-  different account, remove the linked one from `GHOST_ALLOWED_USERS`: ghost
-  stops playing for it, and the next allowed user to sign in is linked.
+  account gets in. Both checks run on every request. Removing the linked
+  account from `GHOST_ALLOWED_USERS` stops ghost playing for it. Another
+  account never takes over the same data: its history, settings and Soloist's
+  login stay with the first account, so a new owner starts with fresh data
+  folders for both containers.
 - Session cookies are HMAC-signed, `HttpOnly`, `SameSite=Lax`, and `Secure`
   when the base URL is HTTPS. Cross-site writes are refused.
 - Logging out replaces the key that signs sessions, so every session ends,

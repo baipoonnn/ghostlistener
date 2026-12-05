@@ -39,6 +39,18 @@ type authErrorPage struct {
 
 var authErrorTmpl = template.Must(template.New("auth_error.html").Parse(authErrorHTML))
 
+func refuseOtherAccount(w http.ResponseWriter, user string) {
+	slog.Warn("sign-in refused: another account is linked", "user", user)
+	renderAuthError(w, http.StatusForbidden, authErrorPage{
+		Title:   "Another Spotify account is already linked",
+		Summary: "This ghostlistener server belongs to a different Spotify account. Its play history, settings and player login all belong to that account.",
+		Steps: []string{
+			"Sign in with the Spotify account that is already linked to this server.",
+			"To use a different account, start both containers with fresh, empty data folders, then sign in and pick ghostlistener in Spotify's devices list again.",
+		},
+	})
+}
+
 func renderAuthError(w http.ResponseWriter, status int, page authErrorPage) {
 	if page.ActionText == "" {
 		page.ActionText = "Back to ghostlistener"
@@ -405,24 +417,16 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	// One linked account; the first allowed user to sign in owns
-	// playback and is the only one let in. If the previously linked user was
-	// removed from GHOST_ALLOWED_USERS, let an allowed user take over.
-	if cur := a.store.Get().UserID; cur != "" && cur != me.ID && slices.Contains(a.cfg.AllowedUsers, cur) {
-		slog.Warn("sign-in refused: another account is linked", "user", me.ID)
-		renderAuthError(w, http.StatusForbidden, authErrorPage{
-			Title:   "Another Spotify account is already linked",
-			Summary: "This ghostlistener server is already linked to a different Spotify account. One server manages one account at a time.",
-			Steps: []string{
-				"Sign in with the Spotify account that is already linked to this server.",
-				"Or, to switch accounts, remove the old user ID from GHOST_ALLOWED_USERS, restart ghostlistener, and sign in again.",
-			},
-		})
+	// One linked account for the life of the data folder. The
+	// history, cache, music login and Soloist's own login all belong to it,
+	// so another account needs fresh data folders, never a handover.
+	if cur := a.store.Get().UserID; cur != "" && cur != me.ID {
+		refuseOtherAccount(w, me.ID)
 		return
 	}
 	linkedOther := false
 	err = a.store.Update(func(s *State) {
-		if linkedOther = s.UserID != "" && s.UserID != me.ID && slices.Contains(a.cfg.AllowedUsers, s.UserID); !linkedOther {
+		if linkedOther = s.UserID != "" && s.UserID != me.ID; !linkedOther {
 			s.UserID, s.Token = me.ID, tok
 		}
 	})
@@ -439,15 +443,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if linkedOther {
-		slog.Warn("sign-in refused: another account is linked", "user", me.ID)
-		renderAuthError(w, http.StatusForbidden, authErrorPage{
-			Title:   "Another Spotify account is already linked",
-			Summary: "This ghostlistener server is already linked to a different Spotify account. One server manages one account at a time.",
-			Steps: []string{
-				"Sign in with the Spotify account that is already linked to this server.",
-				"Or, to switch accounts, remove the old user ID from GHOST_ALLOWED_USERS, restart ghostlistener, and sign in again.",
-			},
-		})
+		refuseOtherAccount(w, me.ID)
 		return
 	}
 	slog.Info("signed in", "user", me.ID)
