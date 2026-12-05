@@ -334,7 +334,7 @@ html.motion-ready [data-reveal] {
 	padding: 4.25rem 0 5.5rem;
 }
 .product-shell {
-	width: min(1300px, calc(100% - 64px));
+	width: min(1100px, calc(100% - 32px));
 	margin-inline: auto;
 }
 .hero-intro {
@@ -352,7 +352,7 @@ html.motion-ready [data-reveal] {
 	max-width: 12ch;
 	margin: 0;
 	color: #f6f3fa;
-	font-size: clamp(3.2rem, 1.65rem + 4.2vw, 6rem);
+	font-size: clamp(3.2rem, 1.65rem + 4.2vw, 5.25rem);
 	line-height: 0.98;
 	font-weight: 800;
 	letter-spacing: -0.04em;
