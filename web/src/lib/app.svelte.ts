@@ -351,13 +351,16 @@ class App {
 		else this.save({ queue: [] }, 'Cleared the queue');
 	}
 
-	/** Moves a queue entry up (-1) or down (+1). */
+	/** Moves a queue entry up (-1) or down (+1), without crossing the active playing entry. */
 	move(uri: string, by: number) {
+		const activeQueuedUri =
+			this.status?.mode === 'afk' && this.status.turn?.queued ? this.status.turn.uri : null;
 		this.save((cur) => {
 			const q = (cur.queue ?? []).map(this.#compact);
 			const i = q.findIndex((s) => s.uri === uri);
 			const j = i + by;
 			if (i < 0 || j < 0 || j >= q.length) return null;
+			if (activeQueuedUri && (q[i].uri === activeQueuedUri || q[j].uri === activeQueuedUri)) return null;
 			[q[i], q[j]] = [q[j], q[i]];
 			return { queue: q };
 		});

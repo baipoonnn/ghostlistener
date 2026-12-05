@@ -160,20 +160,19 @@
 			{@render heading('Next in queue', app.queue.length ? 'Clear queue' : undefined)}
 			{#if upNext.length}
 				<ol class="flex flex-col">
-					{#each upNext as src (src.uri)}
-						{@const i = app.queue.indexOf(src)}
+					{#each upNext as src, upNextIdx (src.uri)}
 						<li class="group flex items-center gap-1 rounded-md p-1.5 hover:bg-white/10">
 							{@render row(src, subtitle(src), false)}
 							<span
 								class="flex shrink-0 items-center md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
 							>
-								{#if app.queue.length > 1}
-									{@render iconButton(`Move ${src.name} up`, () => app.move(src.uri, -1), ChevronUpIcon, i === 0)}
+								{#if upNext.length > 1}
+									{@render iconButton(`Move ${src.name} up`, () => app.move(src.uri, -1), ChevronUpIcon, upNextIdx === 0)}
 									{@render iconButton(
 										`Move ${src.name} down`,
 										() => app.move(src.uri, 1),
 										ChevronDownIcon,
-										i === app.queue.length - 1
+										upNextIdx === upNext.length - 1
 									)}
 								{/if}
 								{@render iconButton(`Remove ${src.name} from the queue`, () => app.dequeue(src.uri), XIcon)}
