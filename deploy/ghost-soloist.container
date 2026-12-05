@@ -16,7 +16,6 @@ Network=host
 # Map the host user to UID/GID 1000 (sol) so rootless Podman can write to /data.
 UserNS=keep-id:uid=1000,gid=1000
 Volume=%h/ghostlistener/soloist/data:/data:Z
-# Must match SOLOIST_DEVICE_NAME in ghostlistener.env.
 Environment=SOLOIST_DEVICE_NAME=ghostlistener
 
 [Service]

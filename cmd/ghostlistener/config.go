@@ -16,16 +16,21 @@ import (
 type Config struct {
 	ClientID     string        // SPOTIFY_CLIENT_ID: your Spotify developer app
 	BaseURL      string        // GHOST_BASE_URL: public URL of the dashboard, without trailing slash
-	Listen       string        // GHOST_LISTEN: address the HTTP server binds to
+	Listen       string        // GHOST_LISTEN: address the HTTP server binds to; GHOST_PORT sets only the port
 	StateDir     string        // GHOST_STATE_DIR: tokens, settings and play log
 	AllowedUsers []string      // GHOST_ALLOWED_USERS: Spotify user IDs allowed to sign in
 	SoloistWS    string        // SOLOIST_WS: Soloist WebSocket URL
-	DeviceName   string        // SOLOIST_DEVICE_NAME: must match Soloist's --device-name
+	DeviceName   string        // SOLOIST_DEVICE_NAME: fallback until Soloist reports its own name
 	Poll         time.Duration // GHOST_POLL_SECONDS: how often to ask Spotify what is playing
 	UpdateCheck  bool          // GHOST_UPDATE_CHECK: check GitHub for a newer release while the dashboard is open
 }
 
 func (c Config) RedirectURI() string { return c.BaseURL + "/callback" }
+
+// defaultPort is the dashboard's port unless GHOST_PORT says otherwise. 8080
+// clashes with many self-hosted apps; 4467 spells GHOS on a phone keypad and
+// sits below Linux's ephemeral port range.
+const defaultPort = "4467"
 
 func loadConfig(getenv func(string) string) (Config, error) {
 	get := func(key, def string) string {
@@ -34,10 +39,18 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		}
 		return def
 	}
+	var errs []error
+	// GHOST_PORT moves the dashboard without spelling out GHOST_LISTEN and
+	// GHOST_BASE_URL; either of those, when set, still wins.
+	port := get("GHOST_PORT", defaultPort)
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		errs = append(errs, fmt.Errorf("GHOST_PORT %q must be a port number between 1 and 65535 (default is %s).", port, defaultPort))
+		port = defaultPort
+	}
 	c := Config{
 		ClientID:   get("SPOTIFY_CLIENT_ID", ""),
-		BaseURL:    strings.TrimRight(get("GHOST_BASE_URL", "http://127.0.0.1:8080"), "/"),
-		Listen:     get("GHOST_LISTEN", "127.0.0.1:8080"),
+		BaseURL:    strings.TrimRight(get("GHOST_BASE_URL", "http://127.0.0.1:"+port), "/"),
+		Listen:     get("GHOST_LISTEN", "127.0.0.1:"+port),
 		StateDir:   get("GHOST_STATE_DIR", "state"),
 		SoloistWS:  get("SOLOIST_WS", "ws://127.0.0.1:3679"),
 		DeviceName: get("SOLOIST_DEVICE_NAME", "ghostlistener"),
@@ -48,7 +61,6 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		}
 	}
 
-	var errs []error
 	switch {
 	case c.ClientID == "":
 		errs = append(errs, errors.New("SPOTIFY_CLIENT_ID is not set. Create an app at developer.spotify.com, copy its Client ID, and set SPOTIFY_CLIENT_ID in your compose file or .env."))
@@ -63,7 +75,7 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		errs = append(errs, errors.New(`GHOST_ALLOWED_USERS still contains the example placeholder "your-spotify-username". Replace it with your real Spotify user ID.`))
 	}
 	if u, err := url.Parse(c.BaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		errs = append(errs, fmt.Errorf("GHOST_BASE_URL %q is not a valid URL. Include http:// or https:// and a host, for example https://ghost.example.com or http://127.0.0.1:8080.", c.BaseURL))
+		errs = append(errs, fmt.Errorf("GHOST_BASE_URL %q is not a valid URL. Include http:// or https:// and a host, for example https://ghost.example.com or http://127.0.0.1:4467.", c.BaseURL))
 	} else {
 		u.Scheme = strings.ToLower(u.Scheme)
 		switch {
@@ -110,15 +122,15 @@ func loadConfig(getenv func(string) string) (Config, error) {
 
 func validateListenAddr(addr string) error {
 	if strings.Contains(addr, "://") {
-		return fmt.Errorf("GHOST_LISTEN %q should be a host:port address without http://, for example 127.0.0.1:8080 or :8080.", addr)
+		return fmt.Errorf("GHOST_LISTEN %q should be a host:port address without http://, for example 127.0.0.1:4467 or :4467.", addr)
 	}
 	_, portStr, err := net.SplitHostPort(addr)
 	if err != nil {
-		return fmt.Errorf("GHOST_LISTEN %q must be a host:port address, for example 127.0.0.1:8080 or 0.0.0.0:8080.", addr)
+		return fmt.Errorf("GHOST_LISTEN %q must be a host:port address, for example 127.0.0.1:4467 or 0.0.0.0:4467.", addr)
 	}
 	port, err := strconv.Atoi(portStr)
 	if err != nil || port < 0 || port > 65535 {
-		return fmt.Errorf("GHOST_LISTEN %q has an invalid port %q. Use a port number between 1 and 65535 (for example 127.0.0.1:8080).", addr, portStr)
+		return fmt.Errorf("GHOST_LISTEN %q has an invalid port %q. Use a port number between 1 and 65535 (for example 127.0.0.1:4467).", addr, portStr)
 	}
 	return nil
 }

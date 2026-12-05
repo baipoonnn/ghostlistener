@@ -40,7 +40,7 @@ takes over again after a few minutes.
 
 You need Linux on x86_64 with Docker, Spotify Premium, and an app on the
 [Spotify developer dashboard](https://developer.spotify.com/dashboard). In that
-app, add `http://127.0.0.1:8080/callback` as a redirect URI, then note the
+app, add `http://127.0.0.1:4467/callback` as a redirect URI, then note the
 client ID and create a Soloist API key.
 
 1. Make a folder and save this in it as `compose.yaml`:
@@ -53,6 +53,9 @@ client ID and create a Soloist API key.
        environment:
          SPOTIFY_CLIENT_ID: your-spotify-app-client-id
          GHOST_ALLOWED_USERS: your-spotify-username
+         # The dashboard's port. If you change it, register
+         # http://127.0.0.1:<port>/callback in your Spotify app instead.
+         # GHOST_PORT: 4467
          # Set this when the dashboard is reached through a domain, and register
          # <GHOST_BASE_URL>/callback in your Spotify app.
          # GHOST_BASE_URL: https://ghost.example.com
@@ -92,23 +95,29 @@ client ID and create a Soloist API key.
    docker compose up -d
    ```
 
-4. In the Spotify app on a phone or computer on the same network, open the
-   devices list and pick `ghostlistener` once. Soloist remembers the login.
-5. Open `http://127.0.0.1:8080`, sign in with Spotify, choose what to play and
+4. In the Spotify app on a phone or computer on the same Wi-Fi, start any song,
+   open the devices list and pick `ghostlistener` once. Soloist remembers the
+   login. To use another name, set `SOLOIST_DEVICE_NAME` on the `soloist`
+   service first.
+5. Open `http://127.0.0.1:4467`, sign in with Spotify, choose what to play and
    switch ghost on. A new install starts with it off.
 
-If a setting is wrong, the container stops and `docker compose logs` names the
-setting and how to fix it. The startup log also prints the redirect URI to
-register in your Spotify app. When sign-in fails, the page says why and lists
-the steps to fix it.
-
 On a headless server, reach the dashboard through an SSH tunnel
-(`ssh -L 8080:127.0.0.1:8080 your-server`), or put it behind an HTTPS reverse
+(`ssh -L 4467:127.0.0.1:4467 your-server`), or put it behind an HTTPS reverse
 proxy, set `GHOST_BASE_URL` and register `<GHOST_BASE_URL>/callback` in your
 Spotify app.
 
 Using Podman instead? [`deploy/`](deploy) has systemd quadlets for both
 containers.
+
+### Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| The player isn't in Spotify's devices list | Pair from a phone or computer on the same Wi-Fi as the server, not a guest network. Both containers need `network_mode: host`, and the server must run Linux: Docker Desktop on Windows or macOS keeps the player off your network. A firewall must let mDNS (UDP port 5353) through. |
+| The dashboard says "Can't reach the player" | Run `docker compose logs soloist`. Check that `SOLOIST_API_KEY` is set and that both containers use host networking. |
+| A container stops right after it starts | Run `docker compose logs`. It names the wrong setting and how to fix it. |
+| Sign-in fails | The error page says why and what to do. The startup log prints the redirect URI your Spotify app must list. |
 
 <h2 id="updates"><img src="docs/images/sections/updates.svg" alt="Updates" width="100%"></h2>
 
@@ -128,10 +137,11 @@ installs new releases automatically.
 | --- | --- | --- |
 | `SPOTIFY_CLIENT_ID` | (required) | Client ID of your Spotify developer app. |
 | `GHOST_ALLOWED_USERS` | (required) | Spotify user IDs allowed to sign in, comma-separated. |
-| `GHOST_BASE_URL` | `http://127.0.0.1:8080` | Where the dashboard is reached. |
-| `GHOST_LISTEN` | `127.0.0.1:8080` | Address the dashboard listens on. |
+| `GHOST_PORT` | `4467` | The dashboard's port. Register `http://127.0.0.1:<port>/callback` in your Spotify app when you change it. |
+| `GHOST_BASE_URL` | `http://127.0.0.1:<GHOST_PORT>` | Where the dashboard is reached. |
+| `GHOST_LISTEN` | `127.0.0.1:<GHOST_PORT>` | Address the dashboard listens on. |
 | `GHOST_POLL_SECONDS` | `20` | How often to ask Spotify what is playing. |
-| `SOLOIST_DEVICE_NAME` | `ghostlistener` | The player's name in Spotify's device list. Set it on both services. |
+| `SOLOIST_DEVICE_NAME` | `ghostlistener` | The player's name in Spotify's device list. Set it on the `soloist` service; ghostlistener reads it from the player. |
 | `GHOST_UPDATE_CHECK` | `true` | While the dashboard is open, check GitHub for a newer release and show it there. |
 
 The optional music connection in the account menu reads playlists the Web API

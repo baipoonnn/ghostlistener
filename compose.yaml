@@ -8,6 +8,9 @@ services:
     environment:
       SPOTIFY_CLIENT_ID: your-spotify-app-client-id
       GHOST_ALLOWED_USERS: your-spotify-username
+      # The dashboard's port. If you change it, register
+      # http://127.0.0.1:<port>/callback in your Spotify app instead.
+      # GHOST_PORT: 4467
       # Set this when the dashboard is reached through a domain, and register
       # <GHOST_BASE_URL>/callback in your Spotify app.
       # GHOST_BASE_URL: https://ghost.example.com
