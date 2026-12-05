@@ -8,6 +8,7 @@
 	import { app } from '#lib/app.svelte.js';
 	import { countdown } from '#lib/format.js';
 
+	const uid = $props.id();
 	const WAITS = [1, 5, 15, 30];
 
 	// The countdown ticks with app.now; nothing here is announced every second.
@@ -63,11 +64,11 @@
 	});
 </script>
 
-<section class="flex flex-col gap-5" aria-labelledby="ghost-title">
+<section class="flex flex-col gap-5" aria-labelledby="{uid}-ghost-title">
 	{#if !status || !copy}
 		{#if app.statusError}
 			<div class="flex flex-col items-start gap-3">
-				<h2 id="ghost-title" class="text-2xl font-bold">Can't reach ghostlistener</h2>
+				<h2 id="{uid}-ghost-title" class="text-2xl font-bold">Can't reach ghostlistener</h2>
 				<p class="text-sm text-muted-foreground">{app.statusError}</p>
 				<Button variant="secondary" size="pill" onclick={() => app.refreshStatus()}>
 					<RotateCwIcon data-icon="inline-start" /> Try again
@@ -80,7 +81,7 @@
 		{/if}
 	{:else}
 		<div class="flex flex-col gap-1">
-			<h2 id="ghost-title" class="text-2xl font-bold tracking-tight">
+			<h2 id="{uid}-ghost-title" class="text-2xl font-bold tracking-tight">
 				{#if status.mode === 'idle' && left > 0}
 					Taking over in <time class="tabular-nums">{countdown(left)}</time>
 				{:else}
@@ -97,13 +98,13 @@
 		{:else if settings}
 			<div class="flex items-center justify-between gap-4 rounded-lg bg-black/30 p-4">
 				<div class="flex min-w-0 flex-col">
-					<label for="ghost-enabled" class="font-bold">Ghost {settings.enabled ? 'on' : 'off'}</label>
+					<label for="{uid}-ghost-enabled" class="font-bold">Ghost {settings.enabled ? 'on' : 'off'}</label>
 					<span class="truncate text-sm text-muted-foreground">
 						Plays after {settings.grace_minutes} min of quiet
 					</span>
 				</div>
 				<Switch
-					id="ghost-enabled"
+					id="{uid}-ghost-enabled"
 					class="scale-125"
 					checked={settings.enabled}
 					onCheckedChange={(on) => app.setEnabled(on)}
@@ -113,14 +114,14 @@
 			<QueueList {settings} />
 
 			<div class="flex flex-col gap-2">
-				<h3 id="wait-label" class="text-sm font-bold">Wait before taking over</h3>
+				<h3 id="{uid}-wait-label" class="text-sm font-bold">Wait before taking over</h3>
 				<ToggleGroup.Root
 					type="single"
 					variant="chip"
 					size="chip"
 					spacing={2}
 					class="flex-wrap"
-					aria-labelledby="wait-label"
+					aria-labelledby="{uid}-wait-label"
 					bind:value={
 						() => String(settings.grace_minutes),
 						(v) => v && v !== String(settings.grace_minutes) && app.save({ grace_minutes: Number(v) })

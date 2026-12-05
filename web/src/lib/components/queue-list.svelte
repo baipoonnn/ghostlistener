@@ -14,6 +14,7 @@
 	// queue" (each entry once), then back to the context on repeat. Pool: every
 	// song of the pool's sources, one random song at a time.
 	let { settings }: { settings: Settings } = $props();
+	const uid = $props.id();
 
 	const turn = $derived(app.playingUri !== null ? app.status?.turn : undefined);
 	const nowQueued = $derived(turn?.queued ? app.queue.find((s) => s.uri === turn.uri) : undefined);
@@ -66,9 +67,9 @@
 	</div>
 {/snippet}
 
-<section class="flex flex-col gap-4" aria-labelledby="queue-title">
+<section class="flex flex-col gap-4" aria-labelledby="{uid}-queue-title">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<h3 id="queue-title" class="text-sm font-bold">What ghost plays</h3>
+		<h3 id="{uid}-queue-title" class="text-sm font-bold">What ghost plays</h3>
 		<ToggleGroup.Root
 			type="single"
 			variant="chip"
