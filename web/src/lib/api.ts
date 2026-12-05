@@ -186,8 +186,35 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 		headers: init.body ? { 'Content-Type': 'application/json' } : undefined
 	});
 	if (res.status === 401) throw new SignedOut();
-	const body = await res.json().catch(() => null);
-	if (!res.ok) throw new Error(body?.error ?? `${res.status} ${res.statusText}`);
+	const text = await res.text();
+	const trimmed = text.trim();
+	let body: unknown = null;
+	let parsed = false;
+	if (trimmed) {
+		try {
+			body = JSON.parse(trimmed);
+			parsed = true;
+		} catch {
+			parsed = false;
+		}
+	}
+	if (!res.ok) {
+		const jsonErr =
+			parsed &&
+			body &&
+			typeof body === 'object' &&
+			'error' in body &&
+			typeof (body as { error: unknown }).error === 'string'
+				? (body as { error: string }).error
+				: '';
+		const looksHtml = /^<!doctype\s|^<html[\s>]/i.test(trimmed);
+		const textErr = !looksHtml && trimmed ? trimmed.slice(0, 200) : '';
+		const fallback = res.statusText ? `${res.status} ${res.statusText}` : `HTTP ${res.status}`;
+		throw new Error(jsonErr || textErr || fallback);
+	}
+	if (!parsed || body === null) {
+		throw new Error(`Unexpected response from server (HTTP ${res.status})`);
+	}
 	return body as T;
 }
 
