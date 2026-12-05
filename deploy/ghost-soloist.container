@@ -1,9 +1,13 @@
 # Rootless Podman quadlet: ~/.config/containers/systemd/ghost-soloist.container
+# Store the API key once: podman run --rm -it -v ~/ghostlistener/soloist/data:/data:Z
+#   ghcr.io/baipoonnn/ghostlistener-soloist:latest setup-key
 [Unit]
 Description=Soloist, the Spotify player ghostlistener drives
 
 [Container]
-Image=localhost/ghost-soloist:latest
+Image=ghcr.io/baipoonnn/ghostlistener-soloist:latest
+# Pulled again by podman-auto-update.timer when a new release is published.
+AutoUpdate=registry
 ContainerName=ghost-soloist
 # Host network so phones on the LAN find the player (mDNS). The control
 # WebSocket still listens on 127.0.0.1 only.

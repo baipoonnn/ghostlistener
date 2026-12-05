@@ -1,9 +1,0 @@
-# Rebuilds Soloist from Spotify's latest build and restarts it. Each build
-# stops working 89 days after it was made.
-[Unit]
-Description=Rebuild Soloist from Spotify's latest build
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/podman build --pull=newer --no-cache -t localhost/ghost-soloist %h/ghostlistener/soloist
-ExecStart=/usr/bin/systemctl --user restart ghost-soloist.service

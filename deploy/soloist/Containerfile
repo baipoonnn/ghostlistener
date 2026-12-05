@@ -1,14 +1,10 @@
-# Soloist, Spotify's own headless player, with a silent PulseAudio output.
-# The binary comes from Spotify's CDN at build time: it may not be
-# redistributed, and each build expires after 89 days, so rebuild monthly
-# (ghost-soloist-update.timer does).
+# The runtime Soloist needs: a silent PulseAudio output and a user to run as.
+# Soloist itself is not included. Spotify doesn't allow redistributing it, so
+# start.sh downloads it from Spotify's CDN when the container starts.
 FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils curl ca-certificates procps \
- && rm -rf /var/lib/apt/lists/* && useradd -m -u 1000 sol
-RUN curl --fail --location -o /tmp/s.tgz https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz \
- && tar -xzf /tmp/s.tgz -C /tmp && install -m 755 /tmp/soloist /usr/local/bin/soloist && rm -rf /tmp/*
-# Owned by sol so a fresh named volume mounted here is writable.
-RUN mkdir /data && chown sol:sol /data
+ && rm -rf /var/lib/apt/lists/* && useradd -m -u 1000 sol \
+ && mkdir /data && chown sol:sol /data
 COPY start.sh /start.sh
 USER sol
-CMD ["sh", "/start.sh"]
+ENTRYPOINT ["sh", "/start.sh"]
