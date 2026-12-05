@@ -1,13 +1,17 @@
 {
-  "name": "ghostlistener",
-  "private": true,
-  "description": "Commit tooling only. The app itself is Go.",
-  "scripts": {
-    "prepare": "git config core.hooksPath .githooks",
-    "commitlint": "commitlint"
-  },
-  "devDependencies": {
-    "@commitlint/cli": "^21.3.0",
-    "@commitlint/config-conventional": "^21.3.0"
-  }
+	"name": "ghostlistener",
+	"private": true,
+	"description": "Commit and formatting tooling only. The app itself is Go.",
+	"scripts": {
+		"prepare": "git config core.hooksPath .githooks",
+		"commitlint": "commitlint",
+		"format": "node scripts/format.mjs --write",
+		"format:check": "node scripts/format.mjs --check"
+	},
+	"devDependencies": {
+		"@commitlint/cli": "^21.3.0",
+		"@commitlint/config-conventional": "^21.3.0",
+		"prettier": "^3.10.2",
+		"prettier-plugin-svelte": "^4.2.0"
+	}
 }
