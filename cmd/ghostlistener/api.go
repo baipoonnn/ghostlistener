@@ -196,6 +196,7 @@ func (h *apiHandlers) playlists(w http.ResponseWriter, r *http.Request) {
 		if b, rerr := os.ReadFile(cache); rerr == nil {
 			slog.Warn("listing playlists failed, serving the saved list", "err", err)
 			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store")
 			w.Write(b)
 			return
 		}
