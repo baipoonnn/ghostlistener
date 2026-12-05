@@ -26,7 +26,7 @@ go run ./cmd/ghostlistener
 ```
 
 For UI work, also run `npm --prefix web run dev`. The dev server forwards
-`/api` and sign-in to Go on port 4467, or on `GHOST_PORT` when you set it.
+`/api` and sign-in to Go on port 4467, so leave `GHOST_PORT` unset.
 
 ## Checks
 

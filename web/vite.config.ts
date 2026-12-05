@@ -19,10 +19,7 @@ export default defineConfig({
 	// In development, send API and sign-in calls to the Go server.
 	server: {
 		proxy: Object.fromEntries(
-			['/api', '/login', '/callback', '/logout'].map((p) => [
-				p,
-				`http://127.0.0.1:${process.env.GHOST_PORT || '4467'}`
-			])
+			['/api', '/login', '/callback', '/logout'].map((p) => [p, 'http://127.0.0.1:4467'])
 		)
 	}
 });
