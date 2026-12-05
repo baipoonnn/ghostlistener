@@ -92,15 +92,12 @@ client ID and create a Soloist API key.
    docker compose up -d
    ```
 
-4. In the Spotify app on a phone or computer on the same network, open the
-   devices list and pick `ghostlistener` once. Soloist remembers the login.
+4. In the Spotify app on a phone or computer on the same Wi-Fi, start any song,
+   open the devices list and pick `ghostlistener` once. Soloist remembers the
+   login. To use another name, set `SOLOIST_DEVICE_NAME` on the `soloist`
+   service first.
 5. Open `http://127.0.0.1:8080`, sign in with Spotify, choose what to play and
    switch ghost on. A new install starts with it off.
-
-If a setting is wrong, the container stops and `docker compose logs` names the
-setting and how to fix it. The startup log also prints the redirect URI to
-register in your Spotify app. When sign-in fails, the page says why and lists
-the steps to fix it.
 
 On a headless server, reach the dashboard through an SSH tunnel
 (`ssh -L 8080:127.0.0.1:8080 your-server`), or put it behind an HTTPS reverse
@@ -109,6 +106,15 @@ Spotify app.
 
 Using Podman instead? [`deploy/`](deploy) has systemd quadlets for both
 containers.
+
+### Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| The player isn't in Spotify's devices list | Pair from a phone or computer on the same Wi-Fi as the server, not a guest network. Both containers need `network_mode: host`, and the server must run Linux: Docker Desktop on Windows or macOS keeps the player off your network. A firewall must let mDNS (UDP port 5353) through. |
+| The dashboard says "Can't reach the player" | Run `docker compose logs soloist`. Check that `SOLOIST_API_KEY` is set and that both containers use host networking. |
+| A container stops right after it starts | Run `docker compose logs`. It names the wrong setting and how to fix it. |
+| Sign-in fails | The error page says why and what to do. The startup log prints the redirect URI your Spotify app must list. |
 
 <h2 id="updates"><img src="docs/images/sections/updates.svg" alt="Updates" width="100%"></h2>
 
