@@ -68,7 +68,7 @@
 {/snippet}
 
 <section class="flex flex-col gap-4" aria-labelledby="{uid}-queue-title">
-	<div class="flex flex-wrap items-center justify-between gap-2">
+	<div class="flex flex-wrap items-center justify-between gap-2" data-tour="modes">
 		<h3 id="{uid}-queue-title" class="text-sm font-bold">What ghost plays</h3>
 		<ToggleGroup.Root
 			type="single"

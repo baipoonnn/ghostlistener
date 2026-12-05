@@ -15,7 +15,7 @@
 </script>
 
 {#if compact}
-	<section class="flex flex-col gap-3 rounded-lg bg-black/30 p-4" aria-label="Now playing">
+	<section class="flex flex-col gap-3 rounded-lg bg-black/30 p-4" aria-label="Now playing" data-tour="now-playing">
 		<div class="flex items-center justify-between gap-2">
 			<h2 class="truncate text-sm font-bold text-muted-foreground">
 				{np ? `Now playing · ${np.ghost ? app.chosen.name : np.device}` : 'Now playing'}
@@ -60,6 +60,7 @@
 	</section>
 {:else}
 <div class="flex flex-col gap-4 p-4">
+	<div class="flex flex-col gap-4" data-tour="now-playing">
 	<h2 class="truncate font-bold">{np?.ghost ? app.chosen.name : np ? np.device : 'Now playing'}</h2>
 
 	{#if np}
@@ -104,6 +105,7 @@
 		</div>
 		<p class="text-sm text-muted-foreground">Nothing is playing on your Spotify devices.</p>
 	{/if}
+	</div>
 
 	<div class="rounded-lg bg-elevated p-4">
 		<GhostControls />

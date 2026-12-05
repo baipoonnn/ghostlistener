@@ -96,7 +96,7 @@
 				Continue with Spotify
 			</Button>
 		{:else if settings}
-			<div class="flex items-center justify-between gap-4 rounded-lg bg-black/30 p-4">
+			<div class="flex items-center justify-between gap-4 rounded-lg bg-black/30 p-4" data-tour="switch">
 				<div class="flex min-w-0 flex-col">
 					<label for="{uid}-ghost-enabled" class="target flex items-center font-bold">Ghost {settings.enabled ? 'on' : 'off'}</label>
 					<span class="text-sm text-muted-foreground">
@@ -113,7 +113,7 @@
 
 			<QueueList {settings} />
 
-			<div class="flex flex-col gap-2">
+			<div class="flex flex-col gap-2" data-tour="wait">
 				<h3 id="{uid}-wait-label" class="text-sm font-bold">Wait before taking over</h3>
 				<ToggleGroup.Root
 					type="single"

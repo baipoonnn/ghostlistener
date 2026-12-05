@@ -48,6 +48,7 @@
 		<NowPlayingPanel compact />
 	</div>
 
+	<div data-tour="stats">
 	{#await statsModule}
 		<Skeleton class="h-64 w-full rounded-lg" />
 	{:then { default: StatsSections }}
@@ -67,4 +68,5 @@
 			</div>
 		</div>
 	{/await}
+	</div>
 </div>

@@ -151,3 +151,75 @@
 		min-inline-size: var(--target-size);
 	}
 }
+
+/* The onboarding tour (driver.js), in the dashboard's colours. */
+.driver-popover.ghost-tour {
+	--driver-popover-font-family: var(--font-sans);
+	background-color: var(--popover);
+	color: var(--popover-foreground);
+	border-radius: var(--radius-lg);
+	box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
+	padding: 1.25rem;
+	max-width: min(22rem, calc(100vw - 2rem));
+}
+.ghost-tour .driver-popover-title {
+	font-size: 1.125rem;
+	line-height: 1.35;
+	padding-right: 1.5rem;
+}
+.ghost-tour .driver-popover-description {
+	margin-top: 0.375rem;
+	color: var(--muted-foreground);
+	font-size: 0.9375rem;
+	line-height: 1.5;
+}
+.ghost-tour .driver-popover-progress-text {
+	color: var(--muted-foreground);
+	font-size: 0.8125rem;
+}
+.ghost-tour .driver-popover-close-btn {
+	color: var(--muted-foreground);
+	width: 44px;
+	height: 44px;
+	font-size: 1.25rem;
+}
+.ghost-tour .driver-popover-close-btn:hover,
+.ghost-tour .driver-popover-close-btn:focus-visible {
+	color: var(--foreground);
+}
+.ghost-tour .driver-popover-footer {
+	margin-top: 1.25rem;
+}
+.ghost-tour .driver-popover-footer-btn {
+	min-height: 2.5rem;
+	padding: 0 1rem;
+	border: 0;
+	border-radius: 9999px;
+	font: 700 0.875rem/1 var(--font-sans);
+	text-shadow: none;
+	background-color: var(--highlight);
+	color: var(--foreground);
+}
+.ghost-tour .driver-popover-next-btn {
+	background-color: var(--primary);
+	color: var(--primary-foreground);
+}
+.ghost-tour .driver-popover-footer-btn:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.ghost-tour .driver-popover-navigation-btns button + button {
+	margin-inline-start: 0.5rem;
+}
+.ghost-tour .driver-popover-arrow-side-left {
+	border-left-color: var(--popover);
+}
+.ghost-tour .driver-popover-arrow-side-right {
+	border-right-color: var(--popover);
+}
+.ghost-tour .driver-popover-arrow-side-top {
+	border-top-color: var(--popover);
+}
+.ghost-tour .driver-popover-arrow-side-bottom {
+	border-bottom-color: var(--popover);
+}

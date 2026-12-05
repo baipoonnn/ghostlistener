@@ -23,6 +23,14 @@
 	// onMount, not $effect: start() reads state (the last status), and an effect
 	// would rerun it on every change, reloading everything in a tight loop.
 	onMount(() => app.start());
+
+	// The first time someone signs in, walk them through the dashboard once it has loaded.
+	let tourChecked = false;
+	$effect(() => {
+		if (tourChecked || app.auth !== 'in' || !app.settings || !app.status || app.status.mode === 'not_linked') return;
+		tourChecked = true;
+		import('#lib/tour.js').then((t) => t.startTourOnce());
+	});
 </script>
 
 {#if app.auth === 'out'}
@@ -55,7 +63,7 @@
 	<div class="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] pb-2 bg-background">
 		<TopBar />
 		<div class="flex min-h-0 gap-2 lg:px-2">
-			<aside class="hidden w-[clamp(17rem,22vw,26rem)] flex-col rounded-lg bg-card lg:flex" aria-label="Your Library">
+			<aside class="hidden w-[clamp(17rem,22vw,26rem)] flex-col rounded-lg bg-card lg:flex" aria-label="Your Library" data-tour="library">
 				<LibraryPanel />
 			</aside>
 			<main bind:this={main} class="panel-scroll min-w-0 flex-1 bg-card lg:rounded-lg">
