@@ -10,7 +10,7 @@
 	// The header tint follows the state, like Spotify tints pages by their artwork.
 	const tint = $derived(
 		app.status?.mode === 'afk'
-			? 'from-[#1e6b3a]'
+			? 'from-[#4f2a85]'
 			: app.status?.mode === 'user'
 				? 'from-[#3a3f6b]'
 				: app.status?.mode === 'idle'

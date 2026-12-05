@@ -5,7 +5,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Dark theme with a green accent. The dashboard is dark only. */
+/* Dark theme with a purple accent. The dashboard is dark only. */
 :root {
 	color-scheme: dark;
 	--radius: 0.5rem;
@@ -18,7 +18,7 @@
 	--subdued: #a7a7a7;
 	--popover: #282828;
 	--popover-foreground: #ffffff;
-	--primary: #1ed760;
+	--primary: #a970ff;
 	--primary-foreground: #000000;
 	--secondary: #2a2a2a;
 	--secondary-foreground: #ffffff;
@@ -30,14 +30,14 @@
 	--border: #2a2a2a;
 	--input: #3e3e3e;
 	--ring: #ffffff;
-	--chart-1: #1ed760;
+	--chart-1: #a970ff;
 	--chart-2: #b3b3b3;
 	--chart-3: #535353;
 	--chart-4: #727272;
 	--chart-5: #a7a7a7;
 	--sidebar: #121212;
 	--sidebar-foreground: #ffffff;
-	--sidebar-primary: #1ed760;
+	--sidebar-primary: #a970ff;
 	--sidebar-primary-foreground: #000000;
 	--sidebar-accent: #2a2a2a;
 	--sidebar-accent-foreground: #ffffff;
