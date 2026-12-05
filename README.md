@@ -18,7 +18,8 @@ drives [Soloist], Spotify's own headless Linux player.
 2. Another device playing: you are listening, so it does nothing.
 3. Nothing playing for the grace period: it makes Soloist the active device and
    plays your chosen source there. Audio goes to a null sink, so nothing is heard.
-4. It trusts playback progress that actually moves, not the `is_playing` flag alone.
+4. It checks that playback progress moves, because Spotify can report
+   `is_playing` for a player that is stuck.
 5. Finished plays go to a local log that feeds the dashboard's stats.
 
 ## Requirements
@@ -88,13 +89,14 @@ dashboard and are saved in the state directory.
 
 ## What it can play
 
-- **Classic:** a playlist, album, artist or Liked Songs on repeat, with a queue
-  of entries that play first, each once.
-- **Pool:** several sources mixed together. Without the music connection it
-  draws a random source for each song. With it, every song in the pool goes
-  into one shuffled list.
+In classic mode it plays a playlist, album, artist or Liked Songs on repeat,
+with a queue of entries that play first, once each.
 
-The **music connection** is optional. You link it from the account menu with a
+In pool mode it mixes several sources. Without the music connection it draws a
+random source for each song. With it, every song in the pool goes into one
+shuffled list.
+
+The music connection is optional. You link it from the account menu with a
 device code. It reads playlists the Web API won't return in Development Mode
 (other people's playlists, for example), using Spotify's private client
 protocol. That is a further step away from Spotify's terms, so leave it off if
@@ -120,8 +122,11 @@ Soloist and a timer that rebuilds Soloist monthly. Each file says where it goes.
 
 ## Security
 
-- Sign-in is Spotify OAuth (Authorization Code with PKCE). Only the user IDs
-  in `GHOST_ALLOWED_USERS` get in, checked on every request.
+- Sign-in is Spotify OAuth (Authorization Code with PKCE). The first user in
+  `GHOST_ALLOWED_USERS` to sign in becomes the linked account, and only that
+  account gets in. Both checks run on every request.
+- Logging out replaces the key that signs sessions, so every session ends,
+  including copies of the cookie.
 - Session cookies are HMAC-signed, `HttpOnly`, `SameSite=Lax`, and `Secure`
   when the base URL is HTTPS. Cross-site writes are refused.
 - Tokens stay in the state directory (files are mode 600) and are never sent to
@@ -135,7 +140,9 @@ this repository, not in a public issue.
 ## Limits
 
 - Development Mode apps allow only a few users, and the app owner needs Premium.
-- One linked account per instance for now.
+- One linked account per instance.
+- Spotify publishes no checksum or signature for Soloist builds, so the image
+  trusts the HTTPS download from Spotify's CDN.
 - Spotify's Web API can't set shuffle on a Soloist device. ghostlistener sets it
   through Soloist's own API instead.
 
