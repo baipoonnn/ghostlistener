@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +16,7 @@ func TestSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &Auth{cfg: Config{AllowedUsers: []string{"alice"}}, store: store}
+	a := &Auth{cfg: Config{AllowedUsers: []string{"alice", "alice.smith", "a.b.c"}}, store: store}
 	check := func(name, cookie, want string) {
 		t.Helper()
 		r := httptest.NewRequest("GET", "/", nil)
@@ -26,7 +27,9 @@ func TestSession(t *testing.T) {
 	}
 	good := a.sign("alice", time.Now().Add(time.Hour))
 	check("valid", good, "alice")
-	check("tampered user", "mallory"+good[len("alice"):], "")
+	check("dotted user", a.sign("alice.smith", time.Now().Add(time.Hour)), "alice.smith")
+	check("multi-dot user", a.sign("a.b.c", time.Now().Add(time.Hour)), "a.b.c")
+	check("tampered user", base64.RawURLEncoding.EncodeToString([]byte("mallory"))+good[strings.Index(good, "."):], "")
 	check("tampered mac", good[:len(good)-2]+"xx", "")
 	check("expired", a.sign("alice", time.Now().Add(-time.Minute)), "")
 	check("not on allowlist", a.sign("bob", time.Now().Add(time.Hour)), "")

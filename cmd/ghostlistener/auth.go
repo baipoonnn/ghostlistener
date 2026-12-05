@@ -304,9 +304,10 @@ func valueOf(c *http.Cookie, err error) string {
 	return c.Value
 }
 
-// sign makes "user.expiry.mac", where mac is an HMAC of the rest.
+// sign makes "base64url(user).expiry.mac", where mac is an HMAC of the rest.
 func (a *Auth) sign(user string, exp time.Time) string {
-	payload := user + "." + strconv.FormatInt(exp.Unix(), 10)
+	encoded := base64.RawURLEncoding.EncodeToString([]byte(user))
+	payload := encoded + "." + strconv.FormatInt(exp.Unix(), 10)
 	mac := hmac.New(sha256.New, a.store.Get().SessionKey)
 	mac.Write([]byte(payload))
 	return payload + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
@@ -321,11 +322,16 @@ func (a *Auth) user(r *http.Request) string {
 		return ""
 	}
 	payload := v[:i]
-	user, expStr, ok := strings.Cut(payload, ".")
+	encodedUser, expStr, ok := strings.Cut(payload, ".")
 	exp, err := strconv.ParseInt(expStr, 10, 64)
-	if !ok || err != nil || time.Now().Unix() > exp {
+	if !ok || err != nil || a.currentTime().Unix() > exp {
 		return ""
 	}
+	rawUser, err := base64.RawURLEncoding.DecodeString(encodedUser)
+	if err != nil || len(rawUser) == 0 {
+		return ""
+	}
+	user := string(rawUser)
 	if !hmac.Equal([]byte(a.sign(user, time.Unix(exp, 0))), []byte(v)) {
 		return ""
 	}
