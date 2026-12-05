@@ -302,8 +302,6 @@ Project link: [https://github.com/baipoonnn/ghostlistener](https://github.com/ba
   connection
 * [shadcn-svelte](https://www.shadcn-svelte.com/) and
   [Lucide](https://lucide.dev/) for dashboard components and icons
-* [Best-README-Template](https://github.com/othneildrew/Best-README-Template)
-  for the layout of this README
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
