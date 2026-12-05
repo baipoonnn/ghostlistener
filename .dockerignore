@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+state
+bin
+*.exe
+node_modules
+web/node_modules
+web/build
+web/.svelte-kit
+deploy
