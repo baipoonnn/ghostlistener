@@ -7,6 +7,8 @@ on:
       - site/**
       # The install section shows this file as is.
       - compose.yaml
+      # The Spotify app page is built from this guide.
+      - docs/spotify-app.md
       - .github/workflows/pages.yml
   workflow_dispatch:
 
