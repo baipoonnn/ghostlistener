@@ -2,7 +2,7 @@
 import { Server, Smartphone } from 'lucide-astro';
 ---
 
-<section id="how-it-works" class="border-t border-white/10 py-16 sm:py-28">
+<section id="how-it-works" class="content-section handoff-section border-t border-white/10 py-16 sm:py-28">
 	<div class="mx-auto w-[min(1100px,calc(100%-32px))]" data-reveal-group>
 		<div class="max-w-[60ch]" data-reveal>
 			<h2 class="text-[clamp(1.75rem,3.6vw,2.5rem)] leading-[1.12] font-extrabold text-white">
@@ -300,7 +300,7 @@ import { Server, Smartphone } from 'lucide-astro';
 
 	function startTick() {
 		stopTick();
-		if (reducedMotion || !inViewport) return;
+		if (reducedMotion || !inViewport || paused || userInteracted) return;
 		tickTimer = window.setInterval(() => {
 			if (!inViewport) return;
 			if (currentState === 'user') {
@@ -318,8 +318,8 @@ import { Server, Smartphone } from 'lucide-astro';
 
 	function syncEqualizers() {
 		const cfg = STATES[currentState];
-		slotUser?.classList.toggle('is-animating', cfg.userLive && inViewport);
-		slotGhost?.classList.toggle('is-animating', cfg.ghostLive && inViewport);
+		slotUser?.classList.toggle('is-animating', cfg.userLive && inViewport && !paused && !userInteracted);
+		slotGhost?.classList.toggle('is-animating', cfg.ghostLive && inViewport && !paused && !userInteracted);
 	}
 
 	function movePill(target: HTMLElement, immediate: boolean) {
@@ -417,8 +417,13 @@ import { Server, Smartphone } from 'lucide-astro';
 
 	function handleManualSelect(key: StateKey) {
 		userInteracted = true;
+		paused = true;
 		stopAutoCycle();
-		if (toggle) toggle.hidden = true;
+		stopTick();
+		if (toggle && !reducedMotion) {
+			toggle.hidden = false;
+			toggle.textContent = 'Play';
+		}
 		// Announce changes only once the visitor is driving, never while it plays on its own.
 		caption?.setAttribute('aria-live', 'polite');
 		applyState(key);
@@ -446,8 +451,15 @@ import { Server, Smartphone } from 'lucide-astro';
 	toggle?.addEventListener('click', () => {
 		paused = !paused;
 		toggle.textContent = paused ? 'Play' : 'Pause';
-		if (paused) stopAutoCycle();
-		else startAutoCycle();
+		if (paused) {
+			stopAutoCycle();
+			stopTick();
+		} else {
+			userInteracted = false;
+			startTick();
+			startAutoCycle();
+		}
+		syncEqualizers();
 	});
 
 	if (demo) {
