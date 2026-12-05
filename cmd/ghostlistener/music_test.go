@@ -14,8 +14,11 @@ import (
 
 	librespot "github.com/devgianlu/go-librespot"
 	pbhttp "github.com/devgianlu/go-librespot/proto/spotify/clienttoken/http/v0"
+	extmetadatapb "github.com/devgianlu/go-librespot/proto/spotify/extendedmetadata"
+	metadatapb "github.com/devgianlu/go-librespot/proto/spotify/metadata"
 	"github.com/devgianlu/go-librespot/spclient"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -324,5 +327,99 @@ func TestMusicStartRetriesAndRefreshesClientToken(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("Music.Start did not exit after cancel")
+	}
+}
+
+func TestMusicGIDLengthValidation(t *testing.T) {
+	validGID := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
+	shortGID := []byte{1, 2, 3}
+	longGID := make([]byte, 20)
+
+	// 1. songItem must not panic on short/long/empty album GID, and must populate AlbumURI for 16-byte GID.
+	for _, bad := range [][]byte{nil, {}, shortGID, longGID} {
+		got := songItem("spotify:track:abc", &metadatapb.Track{
+			Name:  proto.String("Song"),
+			Album: &metadatapb.Album{Name: proto.String("Alb"), Gid: bad},
+		})
+		if got.AlbumURI != "" {
+			t.Fatalf("songItem with bad GID len=%d produced AlbumURI=%q, want empty", len(bad), got.AlbumURI)
+		}
+	}
+	goodItem := songItem("spotify:track:abc", &metadatapb.Track{
+		Name:  proto.String("Song"),
+		Album: &metadatapb.Album{Name: proto.String("Alb"), Gid: validGID},
+	})
+	if !strings.HasPrefix(goodItem.AlbumURI, "spotify:album:") {
+		t.Fatalf("songItem with 16-byte GID AlbumURI = %q, want spotify:album:...", goodItem.AlbumURI)
+	}
+
+	// 2. Music.Tracks for album and artist must skip non-16-byte GIDs without panicking.
+	marshalExt := func(msg proto.Message) []byte {
+		a, err := anypb.New(msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := proto.Marshal(&extmetadatapb.BatchedExtensionResponse{
+			ExtendedMetadata: []*extmetadatapb.EntityExtensionDataArray{{
+				ExtensionData: []*extmetadatapb.EntityExtensionData{{
+					Header:        &extmetadatapb.EntityExtensionDataHeader{StatusCode: 200},
+					ExtensionData: a,
+				}},
+			}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+
+	albumBody := marshalExt(&metadatapb.Album{
+		Disc: []*metadatapb.Disc{{
+			Track: []*metadatapb.Track{
+				{Gid: nil},
+				{Gid: shortGID},
+				{Gid: validGID},
+				{Gid: longGID},
+			},
+		}},
+	})
+	artistBody := marshalExt(&metadatapb.Artist{
+		TopTrack: []*metadatapb.TopTracks{{
+			Track: []*metadatapb.Track{
+				{Gid: shortGID},
+				{Gid: validGID},
+				{Gid: longGID},
+			},
+		}},
+	})
+
+	store, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var currentBody []byte
+	sp := newTestSpclient(t, roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		rec := httptest.NewRecorder()
+		_, _ = rec.Write(currentBody)
+		return rec.Result(), nil
+	}))
+	m := newMusic(store)
+	m.mu.Lock()
+	m.sp = sp
+	m.username = "alice"
+	m.mu.Unlock()
+
+	wantURI := librespot.SpotifyIdFromGid(librespot.SpotifyIdTypeTrack, validGID).Uri()
+
+	currentBody = albumBody
+	gotAlbum, err := m.Tracks(context.Background(), "spotify:album:4aawyAB9vmqN3uQ7FjRGTy")
+	if err != nil || len(gotAlbum) != 1 || gotAlbum[0] != wantURI {
+		t.Fatalf("Tracks(album) = (%v, %v), want [%s]", gotAlbum, err, wantURI)
+	}
+
+	currentBody = artistBody
+	gotArtist, err := m.Tracks(context.Background(), "spotify:artist:0TnOYISbd1XYRBk9myaseg")
+	if err != nil || len(gotArtist) != 1 || gotArtist[0] != wantURI {
+		t.Fatalf("Tracks(artist) = (%v, %v), want [%s]", gotArtist, err, wantURI)
 	}
 }

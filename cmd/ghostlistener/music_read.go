@@ -169,7 +169,9 @@ func (m *Music) Tracks(ctx context.Context, uri string) ([]string, error) {
 		var uris []string
 		for _, d := range al.GetDisc() {
 			for _, t := range d.GetTrack() {
-				uris = append(uris, librespot.SpotifyIdFromGid(librespot.SpotifyIdTypeTrack, t.GetGid()).Uri())
+				if g := t.GetGid(); len(g) == 16 {
+					uris = append(uris, librespot.SpotifyIdFromGid(librespot.SpotifyIdTypeTrack, g).Uri())
+				}
 			}
 		}
 		return uris, nil
@@ -181,7 +183,9 @@ func (m *Music) Tracks(ctx context.Context, uri string) ([]string, error) {
 		var uris []string
 		for _, tt := range ar.GetTopTrack() {
 			for _, t := range tt.GetTrack() {
-				uris = append(uris, librespot.SpotifyIdFromGid(librespot.SpotifyIdTypeTrack, t.GetGid()).Uri())
+				if g := t.GetGid(); len(g) == 16 {
+					uris = append(uris, librespot.SpotifyIdFromGid(librespot.SpotifyIdTypeTrack, g).Uri())
+				}
 			}
 			if len(uris) > 0 {
 				break // the first country's list
@@ -279,7 +283,7 @@ func songItem(uri string, t *metadatapb.Track) SearchItem {
 		AlbumName:  al.GetName(),
 		DurationMS: int(t.GetDuration()),
 	}
-	if g := al.GetGid(); len(g) > 0 {
+	if g := al.GetGid(); len(g) == 16 {
 		s.AlbumURI = librespot.SpotifyIdFromGid(librespot.SpotifyIdTypeAlbum, g).Uri()
 	}
 	images := al.GetCoverGroup().GetImage()
