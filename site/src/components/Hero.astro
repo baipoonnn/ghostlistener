@@ -2,72 +2,22 @@
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
-<section class="pt-14 pb-16 sm:pt-24 sm:pb-24">
-	<div class="mx-auto w-[min(1100px,calc(100%-32px))]">
-		<div class="mx-auto max-w-[740px] text-center" data-hero-group>
-			<h1
-				data-hero-reveal
-				style="--i: 0"
-				class="text-[clamp(2.5rem,6.2vw,4.35rem)] leading-[1.04] font-extrabold tracking-[-0.04em] text-white"
-			>
-				Keeps Spotify playing while you are away.
-			</h1>
-			<p
-				data-hero-reveal
-				style="--i: 1"
-				class="mx-auto mt-5 max-w-[56ch] text-[clamp(1.05rem,1.9vw,1.2rem)] leading-relaxed text-zinc-400"
-			>
-				ghostlistener runs a silent Spotify player on your Linux server. Press play on your phone or computer and it
-				pauses. Stop, and it takes over again after a few minutes, so the idle hours still count in your listening
-				history.
-			</p>
-			<div data-hero-reveal style="--i: 2" class="mt-8 flex flex-wrap items-center justify-center gap-3">
-				<a
-					href="#install"
-					class="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-6 text-[0.9375rem] font-bold text-ink no-underline transition-all duration-150 hover:bg-accent-bright active:scale-[0.98]"
-				>
-					Install on Linux
-				</a>
-				<a
-					href="https://github.com/baipoonnn/ghostlistener"
-					class="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] px-6 text-[0.9375rem] font-bold text-white no-underline transition-all duration-150 hover:border-white/25 hover:bg-white/[0.09] active:scale-[0.98]"
-				>
-					View on GitHub
-				</a>
-			</div>
-			<p data-hero-reveal style="--i: 3" class="mx-auto mt-6 max-w-[52ch] text-sm text-zinc-400">
-				Linux x86_64 or arm64 · Docker or Podman · GPL-3.0. Spotify's terms forbid inflating streams, so running it can get your account suspended. <a href="#install" class="text-accent-bright underline underline-offset-3 hover:text-white">Read the risk</a>.
-			</p>
-		</div>
-
-		<div id="hero-stage-reveal" data-hero-reveal style="--i: 4" class="mt-12 sm:mt-16">
-			<div id="hero-stage-parallax" class="stage-bezel relative rounded-2xl p-px">
-				<div class="overflow-hidden rounded-[15px] bg-black">
-					<img
-						src={`${base}/images/screenshot-1600.webp`}
-						srcset={`${base}/images/screenshot-1600.webp 1600w, ${base}/images/screenshot-3200.webp 3200w`}
-						sizes="(min-width: 1132px) 1100px, calc(100vw - 32px)"
-						alt="The ghostlistener dashboard showing listening hours split between ghost and you, top tracks, playlist picker, and the ghost on/off switch."
-						width="1600"
-						height="960"
-						fetchpriority="high"
-						class="block h-auto w-full"
-					/>
+<section class="product-hero">
+	<div class="product-shell">
+		<div class="hero-intro">
+			<h1 data-hero-reveal style="--i: 0">Spotify while <span>you’re away.</span></h1>
+			<div class="hero-description" data-hero-reveal style="--i: 1">
+				<p>ghostlistener runs a silent Spotify player on your Linux server. It pauses when you listen on another device, then takes over after your chosen grace period.</p>
+				<div class="hero-actions">
+					<a class="hero-primary" href="#install">Install on Linux</a>
+					<a class="hero-secondary" href="https://github.com/baipoonnn/ghostlistener">View on GitHub</a>
 				</div>
+				<p class="hero-risk">Spotify can suspend accounts for artificially inflating streams. <a href="#install">Read the risk</a>.</p>
 			</div>
 		</div>
+		<figure class="product-figure" data-hero-reveal style="--i: 2">
+			<img src={`${base}/images/screenshot-1600.webp`} srcset={`${base}/images/screenshot-1600.webp 1600w, ${base}/images/screenshot-3200.webp 3200w`} sizes="(min-width: 1380px) 1300px, calc(100vw - 32px)" alt="The ghostlistener dashboard showing listening hours split between ghost and you, top tracks, playlist picker, and the ghost on/off switch." width="1600" height="960" fetchpriority="high" />
+			<figcaption>The ghostlistener dashboard, shown with example music and listening data.</figcaption>
+		</figure>
 	</div>
 </section>
-
-<script>
-	import { animate, scroll } from 'motion';
-
-	const stageParallax = document.getElementById('hero-stage-parallax');
-	if (stageParallax && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-		// Move only, never scale: a scaled layer is drawn once at that size, which blurs the screenshot.
-		scroll(animate(stageParallax, { y: [20, 0, -14] }), {
-			target: stageParallax,
-			offset: ['start end', 'center center', 'end start']
-		});
-	}
-</script>
