@@ -1,8 +1,7 @@
 # Setting up your Spotify developer app
 
-ghostlistener runs on your own Spotify developer app, so it never shares an app
-or a key with anyone else's install. You need two things from
-[Spotify for Developers](https://developer.spotify.com/dashboard):
+Each ghostlistener install uses its owner's own Spotify developer app. You need
+two things from [Spotify for Developers](https://developer.spotify.com/dashboard):
 
 - the **Client ID** of an app you create, for signing in and reading what is
   playing, and
@@ -27,8 +26,8 @@ ghostlistener will play on.
 
 3. Accept the Developer Terms of Service and click **Save**.
 4. On the app's page, open **Settings** and copy the **Client ID** into
-   `SPOTIFY_CLIENT_ID`. ghostlistener signs in with PKCE, so it doesn't need
-   the client secret. Leave the secret where it is.
+   `SPOTIFY_CLIENT_ID`. ghostlistener signs in with PKCE, so it doesn't use the
+   client secret.
 
 ## The redirect URI
 
@@ -67,24 +66,21 @@ screenshots that contain it as private.
 [account page](https://www.spotify.com/account/profile/). It is usually a mix of
 letters and numbers, not your display name.
 
-## Other people
+## Playing on a different account
 
-A new app runs in Development mode. The account that created the app can sign in
-straight away. Anyone else needs two steps:
+A new app runs in Development mode, where only the account that created it can
+sign in. If ghostlistener should play on another account, open the app's
+**User Management** page and add that account's name and email address.
 
-1. In the app's **User Management** page, add their name and the email address
-   of their Spotify account. Spotify limits how many people a Development mode
-   app can have.
-2. Add their username to `GHOST_ALLOWED_USERS`, comma-separated.
-
-ghostlistener currently plays for one account at a time, so this is mostly
-useful for letting someone else see the dashboard.
+ghostlistener plays for one account. The first account in `GHOST_ALLOWED_USERS`
+to sign in becomes the linked one, and after that no other account can sign in.
+Someone else who wants ghostlistener needs their own install and their own app.
 
 ## If something goes wrong
 
-| What you see                                        | What to check                                                                                           |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Spotify says `INVALID_CLIENT: Invalid redirect URI` | The redirect URI in the app doesn't match the one in ghostlistener's startup log. Copy it from the log. |
-| Spotify says `INVALID_CLIENT: Invalid client`       | `SPOTIFY_CLIENT_ID` has a typo, or the app was deleted.                                                 |
-| ghostlistener refuses your account after sign-in    | Your username isn't in `GHOST_ALLOWED_USERS`, or another account is in it. The error page says which.   |
-| The `soloist` container stops right after starting  | `SOLOIST_API_KEY` is missing or still the example value. `docker compose logs soloist` says which.      |
+| What you see                                        | What to check                                                                                                        |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Spotify says `INVALID_CLIENT: Invalid redirect URI` | The redirect URI in the app doesn't match the one in ghostlistener's startup log. Copy it from the log.              |
+| Spotify says `INVALID_CLIENT: Invalid client`       | `SPOTIFY_CLIENT_ID` has a typo, or the app was deleted.                                                              |
+| ghostlistener refuses your account after sign-in    | Your username isn't in `GHOST_ALLOWED_USERS`, or another account already signed in first. The error page says which. |
+| The `soloist` container stops right after starting  | `SOLOIST_API_KEY` is missing or still the example value. `docker compose logs soloist` says which.                   |

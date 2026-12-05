@@ -5,7 +5,7 @@
 <h1 align="center">ghostlistener</h1>
 
 <p align="center">
-  Self-hosted headless Spotify Connect controller powered by Spotify Soloist. Runs in Docker or Podman on Linux (x86_64 and arm64).
+  Keeps Spotify playing on a silent player on your Linux server while you're away.
 </p>
 
 <p align="center">
@@ -23,16 +23,15 @@
 
 ![The ghostlistener dashboard, with made-up music](docs/images/screenshot.png)
 
-ghostlistener is a self-hosted AFK Spotify player that keeps Spotify playing on
-a silent Spotify Connect device on your Linux server while you are away. Press
-play on your phone or computer and it steps aside. Stop, and it takes over again
-after a grace period so idle time still shows up in your listening history and
-stats.
+ghostlistener plays Spotify on your server while you're away from it. Press play
+on your phone or computer and it steps aside. Stop, and after a grace period it
+starts again, so the idle hours still count in your listening history.
 
-Under the hood, a small Go service with a web dashboard drives Spotify Soloist
-over its local WebSocket API, with audio routed to a silent PulseAudio null
-sink. Both containers build for Linux `x86_64` and `arm64`, so it runs on a
-home server, mini PC, or 64-bit Raspberry Pi with Docker or rootless Podman.
+The player is Spotify Soloist, Spotify's own headless Connect client, with its
+sound sent to a PulseAudio null sink. A small Go service with a web dashboard
+tells it what to play. Both run as containers under Docker or rootless Podman
+on Linux, `x86_64` or `arm64`, so a home server, a mini PC or a 64-bit
+Raspberry Pi will do.
 
 > [!WARNING]
 > Spotify's terms forbid artificially inflating streams. Running this can get
@@ -62,10 +61,9 @@ a Soloist API key. [Setting up your Spotify developer app](docs/spotify-app.md)
 walks through both.
 
 > [!NOTE]
-> Windows and macOS are not supported. Docker Desktop runs containers inside a
-> VM whose host networking only forwards TCP and UDP ports, not mDNS multicast
-> packets, so Spotify cannot discover the player on your network. Run
-> ghostlistener on a Linux machine instead.
+> Windows and macOS won't work. Docker Desktop runs containers in a VM whose
+> host networking passes TCP and UDP ports through but drops mDNS multicast,
+> which is how Spotify finds the player on your network.
 
 1. Make a folder and save this in it as `compose.yaml`:
 
@@ -137,13 +135,13 @@ containers.
 
 ### Troubleshooting
 
-| Problem                                     | What to do                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Running on Windows or macOS                 | Windows and macOS are not supported. Docker Desktop's host networking does not forward mDNS multicast traffic out of its VM, so Spotify cannot see the player. Run ghostlistener on a Linux host (`x86_64` or `arm64`, such as a Raspberry Pi, mini PC, or Linux VM with bridged networking). |
-| The player isn't in Spotify's devices list  | Pair from a phone or computer on the same Wi-Fi as the Linux server, not a guest network. Both containers need `network_mode: host`, and a firewall must allow mDNS (UDP port 5353).                                                                                                          |
-| The dashboard says "Can't reach the player" | Run `docker compose logs soloist`. Check that `SOLOIST_API_KEY` is set, that the host is Linux `x86_64` or `arm64`, and that both containers use host networking.                                                                                                                             |
-| A container stops right after it starts     | Run `docker compose logs`. It names the wrong setting and how to fix it.                                                                                                                                                                                                                      |
-| Sign-in fails                               | The error page says why and what to do. The startup log prints the redirect URI your Spotify app must list.                                                                                                                                                                                   |
+| Problem                                     | What to do                                                                                                                                                                             |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Running on Windows or macOS                 | Spotify can't see the player through Docker Desktop (see the note above). Use a Linux machine: a mini PC, a Raspberry Pi on a 64-bit OS, or a Linux VM with a bridged network adapter. |
+| The player isn't in Spotify's devices list  | Pair from a phone or computer on the same Wi-Fi as the Linux server, not a guest network. Both containers need `network_mode: host`, and a firewall must allow mDNS (UDP port 5353).   |
+| The dashboard says "Can't reach the player" | Run `docker compose logs soloist`. Check that `SOLOIST_API_KEY` is set, that the host is Linux `x86_64` or `arm64`, and that both containers use host networking.                      |
+| A container stops right after it starts     | Run `docker compose logs`. It names the wrong setting and how to fix it.                                                                                                               |
+| Sign-in fails                               | The error page says why and what to do. The startup log prints the redirect URI your Spotify app must list.                                                                            |
 
 <h2 id="updates"><img src="docs/images/sections/updates.svg" alt="Updates" width="100%"></h2>
 

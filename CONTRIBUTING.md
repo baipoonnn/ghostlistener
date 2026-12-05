@@ -37,7 +37,8 @@ npm --prefix web run check
 npm run format:check
 ```
 
-Run `npm run format` to fix formatting. Go code uses `gofmt`. CI runs these, `govulncheck`, and a build of both container images.
+`npm run format` fixes formatting; Go code uses `gofmt`. CI runs these checks,
+`govulncheck` and a build of both container images.
 
 ## Commits
 
