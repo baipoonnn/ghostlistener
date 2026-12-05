@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -50,5 +51,55 @@ func TestHTTPServerTimeouts(t *testing.T) {
 	srv := newHTTPServer("127.0.0.1:0", nil)
 	if srv.ReadHeaderTimeout <= 0 || srv.ReadTimeout <= 0 || srv.WriteTimeout <= 0 || srv.IdleTimeout <= 0 {
 		t.Fatalf("expected all server timeouts to be positive: %+v", srv)
+	}
+}
+
+func TestSecurityHeadersMiddleware(t *testing.T) {
+	store, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mkHandler := func(baseURL string) (http.Handler, *Auth) {
+		cfg := Config{ClientID: "x", BaseURL: baseURL, AllowedUsers: []string{"me"}}
+		api := newAPI(cfg, store)
+		auth := &Auth{cfg: cfg, store: store, api: api}
+		return routes(auth, &apiHandlers{store: store, api: api}), auth
+	}
+
+	// HTTP: no HSTS, nosniff + Referrer-Policy everywhere, no-store on auth routes.
+	hHTTP, _ := mkHandler("http://127.0.0.1:8080")
+	for _, tc := range []struct {
+		method, path string
+		wantRef      string
+		wantNoStore  bool
+	}{
+		{"GET", "/api/status", "same-origin", false},
+		{"GET", "/healthz", "same-origin", false},
+		{"GET", "/login", "same-origin", true},
+		{"GET", "/callback", "no-referrer", true},
+		{"POST", "/logout", "same-origin", true},
+	} {
+		rec := httptest.NewRecorder()
+		hHTTP.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
+		if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+			t.Errorf("%s %s: X-Content-Type-Options = %q, want nosniff", tc.method, tc.path, got)
+		}
+		if got := rec.Header().Get("Referrer-Policy"); got != tc.wantRef {
+			t.Errorf("%s %s: Referrer-Policy = %q, want %q", tc.method, tc.path, got, tc.wantRef)
+		}
+		if got := rec.Header().Get("Strict-Transport-Security"); got != "" {
+			t.Errorf("%s %s: unexpected HSTS on HTTP: %q", tc.method, tc.path, got)
+		}
+		if tc.wantNoStore && rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s %s: Cache-Control = %q, want no-store", tc.method, tc.path, rec.Header().Get("Cache-Control"))
+		}
+	}
+
+	// HTTPS: emits Strict-Transport-Security.
+	hHTTPS, _ := mkHandler("https://ghost.example.com")
+	rec := httptest.NewRecorder()
+	hHTTPS.ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
+	if got := rec.Header().Get("Strict-Transport-Security"); !strings.Contains(got, "max-age=") {
+		t.Errorf("HTTPS HSTS = %q, want max-age=...", got)
 	}
 }

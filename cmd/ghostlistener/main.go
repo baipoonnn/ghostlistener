@@ -87,7 +87,27 @@ func routes(auth *Auth, h *apiHandlers) http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) })
 
 	// Refuses cross-site non-GET requests (CSRF) using Sec-Fetch-Site / Origin.
-	return http.NewCrossOriginProtection().Handler(mux)
+	return securityHeaders(auth, http.NewCrossOriginProtection().Handler(mux))
+}
+
+func securityHeaders(auth *Auth, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		if r.URL.Path == "/callback" {
+			h.Set("Referrer-Policy", "no-referrer")
+		} else {
+			h.Set("Referrer-Policy", "same-origin")
+		}
+		if auth.secure() {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		switch r.URL.Path {
+		case "/login", "/callback", "/logout":
+			h.Set("Cache-Control", "no-store")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Status is what the dashboard shows. It never contains tokens.
