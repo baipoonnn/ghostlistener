@@ -130,7 +130,8 @@ func openStore(dir string) (*Store, error) {
 	b, err := os.ReadFile(s.statePath())
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		s.st.Settings = Settings{Enabled: true, GraceMinutes: 5}
+		// Off until the owner has looked at the settings.
+		s.st.Settings = Settings{GraceMinutes: 5}
 	case err != nil:
 		return nil, err
 	default:

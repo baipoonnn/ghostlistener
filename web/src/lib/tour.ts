@@ -25,7 +25,7 @@ function steps(): Step[] {
 		{
 			target: 'switch',
 			title: 'On / off',
-			text: "Turn this off to stop ghost from taking over. Leave it on and it starts automatically when you're idle."
+			text: "Switch this on and ghost takes over when you're idle. Switch it off to stop it."
 		},
 		{
 			target: 'modes',

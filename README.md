@@ -94,7 +94,8 @@ client ID and create a Soloist API key.
 
 4. In the Spotify app on a phone or computer on the same network, open the
    devices list and pick `ghostlistener` once. Soloist remembers the login.
-5. Open `http://127.0.0.1:8080`, sign in with Spotify and choose what to play.
+5. Open `http://127.0.0.1:8080`, sign in with Spotify, choose what to play and
+   switch ghost on. A new install starts with it off.
 
 If a setting is wrong, the container stops and `docker compose logs` names the
 setting and how to fix it. The startup log also prints the redirect URI to
