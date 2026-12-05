@@ -160,10 +160,10 @@
 			{@render ranges()}
 		</div>
 		<dl class="grid grid-cols-2 gap-2 lg:grid-cols-4">
-			{#each [{ k: 'Streams counted', v: formatNumber(stats.streams), green: false }, { k: 'By ghost', v: listened(stats.afk_ms), green: true }, { k: 'By you', v: listened(stats.user_ms), green: false }, { k: 'Day streak', v: pluralize(stats.current_streak_days, 'day'), green: false }] as tile (tile.k)}
+			{#each [{ k: 'Streams counted', v: formatNumber(stats.streams), accent: false }, { k: 'By ghost', v: listened(stats.afk_ms), accent: true }, { k: 'By you', v: listened(stats.user_ms), accent: false }, { k: 'Day streak', v: pluralize(stats.current_streak_days, 'day'), accent: false }] as tile (tile.k)}
 				<div class="flex flex-col gap-1 rounded-lg bg-white/7 p-4">
 					<dt class="text-sm text-muted-foreground">{tile.k}</dt>
-					<dd class="text-2xl font-bold tracking-tight tabular-nums {tile.green ? 'text-primary' : ''}">{tile.v}</dd>
+					<dd class="text-2xl font-bold tracking-tight tabular-nums {tile.accent ? 'text-primary' : ''}">{tile.v}</dd>
 				</div>
 			{/each}
 		</dl>
