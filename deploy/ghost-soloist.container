@@ -1,6 +1,7 @@
 # Rootless Podman quadlet: ~/.config/containers/systemd/ghost-soloist.container
-# Store the API key once: podman run --rm -it -v ~/ghostlistener/soloist/data:/data:Z
-#   ghcr.io/baipoonnn/ghostlistener-soloist:latest setup-key
+# Store the API key once: podman run --rm -it --userns=keep-id:uid=1000,gid=1000
+#   -v ~/ghostlistener/soloist/data:/data:Z ghcr.io/baipoonnn/ghostlistener-soloist:latest setup-key
+# or put SOLOIST_API_KEY=... in a file read with EnvironmentFile=.
 [Unit]
 Description=Soloist, the Spotify player ghostlistener drives
 

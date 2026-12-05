@@ -6,8 +6,10 @@
 # Spotify made it, so a newer build replaces the running one: Soloist is stopped,
 # the container exits, and the restart policy starts it on the new build.
 #
-# The API key is stored once in /data with `setup-key` (see the README), never
-# on the command line.
+# The API key comes from SOLOIST_API_KEY and is stored in /data on every start,
+# so a new key in compose.yaml applies after a restart. `setup-key` stores one
+# typed in by hand instead. Either way it goes in on stdin, never on the command
+# line, where other processes could read it.
 set -e
 
 URL=https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz
@@ -42,6 +44,16 @@ fetch || [ -x "$BIN" ] || { echo "start.sh: could not download Soloist" >&2; exi
 
 if [ "$1" = setup-key ]; then
 	exec "$BIN" setup-api-key --data-dir /data
+fi
+
+if [ -n "$SOLOIST_API_KEY" ]; then
+	printf '%s
+' "$SOLOIST_API_KEY" | "$BIN" setup-api-key --data-dir /data >/dev/null
+	unset SOLOIST_API_KEY
+fi
+if [ ! -f /data/credentials/api_key ]; then
+	echo "start.sh: no Soloist API key: set SOLOIST_API_KEY (see the README)" >&2
+	exit 1
 fi
 
 # A restarted container keeps the old PulseAudio pid file, so clear it first.

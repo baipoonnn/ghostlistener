@@ -26,6 +26,8 @@ services:
     image: ghcr.io/baipoonnn/ghostlistener-soloist:latest
     network_mode: host
     environment:
+      # Create one in your Spotify app on the developer dashboard.
+      SOLOIST_API_KEY: your-soloist-api-key
       SOLOIST_DEVICE_NAME: ghostlistener
     volumes:
       - soloist-data:/data
