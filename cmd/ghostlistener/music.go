@@ -59,12 +59,20 @@ type Music struct {
 	http  *http.Client
 	log   librespot.Logger
 
-	mu       sync.Mutex
-	sp       *spclient.Spclient
-	username string
-	pairing  *PairCode
-	cancel   context.CancelFunc // stops a pairing in progress
-	err      string
+	mu           sync.Mutex
+	sp           *spclient.Spclient
+	username     string
+	tokenRefresh time.Time
+	pairing      *PairCode
+	cancel       context.CancelFunc // stops a pairing in progress
+	err          string
+
+	wake chan struct{}
+
+	// Optional test overrides; production leaves these zero.
+	dialFn         func(context.Context, *MusicCreds) (*spclient.Spclient, time.Duration, error)
+	initialBackoff time.Duration
+	minRefresh     time.Duration
 
 	metaMu sync.Mutex
 	meta   map[string]SearchItem // Unbounded track cache, a few MB per 10k songs; add LRU if it grows
@@ -73,7 +81,58 @@ type Music struct {
 var errMusicNotLinked = errors.New("the music connection is not linked")
 
 func newMusic(store *Store) *Music {
-	return &Music{store: store, http: librespot.NewHttpClient(), log: &librespot.NullLogger{}, meta: map[string]SearchItem{}}
+	return &Music{
+		store: store,
+		http:  librespot.NewHttpClient(),
+		log:   &librespot.NullLogger{},
+		wake:  make(chan struct{}, 1),
+		meta:  map[string]SearchItem{},
+	}
+}
+
+func (m *Music) notify() {
+	if m.wake == nil {
+		return
+	}
+	select {
+	case m.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (m *Music) waitWake(ctx context.Context, d time.Duration) bool {
+	if d <= 0 {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-m.wake:
+			return true
+		}
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-m.wake:
+		return true
+	case <-t.C:
+		return true
+	}
+}
+
+func (m *Music) nextRefresh(d time.Duration) time.Time {
+	if d <= 0 {
+		d = 12 * time.Hour
+	}
+	minD := m.minRefresh
+	if minD <= 0 {
+		minD = time.Minute
+	}
+	if d < minD {
+		d = minD
+	}
+	return time.Now().Add(d)
 }
 
 func (m *Music) Status() MusicStatus {
@@ -100,45 +159,94 @@ func (m *Music) setErr(err error) {
 	m.mu.Unlock()
 }
 
-// Start connects with the saved login, if there is one.
+// Start connects with the saved login, retrying with exponential backoff on
+// transient failures, and refreshes the client token before it expires.
 func (m *Music) Start(ctx context.Context) {
-	c := m.store.Get().Music
-	if c == nil {
-		return
+	base := m.initialBackoff
+	if base <= 0 {
+		base = time.Second
 	}
-	if err := m.connect(ctx, c); err != nil {
-		slog.Warn("music connection failed", "err", err)
-		m.setErr(err)
+	backoff := base
+	for ctx.Err() == nil {
+		creds := m.store.Get().Music
+		if creds == nil {
+			backoff = base
+			if !m.waitWake(ctx, 0) {
+				return
+			}
+			continue
+		}
+
+		m.mu.Lock()
+		linked := m.sp != nil
+		refreshAt := m.tokenRefresh
+		m.mu.Unlock()
+
+		if linked && !refreshAt.IsZero() {
+			if d := time.Until(refreshAt); d > 0 {
+				if !m.waitWake(ctx, d) {
+					return
+				}
+				continue
+			}
+		}
+
+		if err := m.connect(ctx, creds); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			slog.Warn("music connection failed", "err", err, "retry_in", backoff)
+			if !linked {
+				m.setErr(err)
+			}
+			if !m.waitWake(ctx, backoff) {
+				return
+			}
+			backoff = min(backoff*2, 5*time.Minute)
+			continue
+		}
+		backoff = base
 	}
 }
 
 // dial signs in with a reusable login through login5, which needs no
 // accesspoint connection, and opens the client the reads go through.
-func (m *Music) dial(ctx context.Context, c *MusicCreds) (*spclient.Spclient, error) {
-	token, err := clientToken(m.http, c.DeviceID)
+func (m *Music) dial(ctx context.Context, c *MusicCreds) (*spclient.Spclient, time.Duration, error) {
+	if m.dialFn != nil {
+		return m.dialFn(ctx, c)
+	}
+	token, refresh, err := clientToken(ctx, m.http, c.DeviceID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	l5 := login5.NewLogin5(m.log, m.http, c.DeviceID, token)
 	if err := l5.Login(ctx, &credentialspb.StoredCredential{Username: c.Username, Data: c.Data}); err != nil {
-		return nil, fmt.Errorf("signing in: %w", err)
+		return nil, 0, fmt.Errorf("signing in: %w", err)
 	}
 	res := apresolve.NewApResolver(m.log, m.http, apresolve.AccesspointPorts(nil, true))
 	addr, err := res.GetSpclient(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return spclient.NewSpclient(ctx, m.log, m.http, addr, l5.AccessToken(), c.DeviceID, token)
+	sp, err := spclient.NewSpclient(ctx, m.log, m.http, addr, l5.AccessToken(), c.DeviceID, token)
+	if err != nil {
+		return nil, 0, err
+	}
+	return sp, refresh, nil
 }
 
 func (m *Music) connect(ctx context.Context, c *MusicCreds) error {
-	sp, err := m.dial(ctx, c)
+	sp, refresh, err := m.dial(ctx, c)
 	if err != nil {
 		return err
 	}
 	m.mu.Lock()
-	m.sp, m.username, m.err = sp, c.Username, ""
-	m.mu.Unlock()
+	defer m.mu.Unlock()
+	cur := m.store.Get().Music
+	if cur == nil || cur.DeviceID != c.DeviceID {
+		return nil
+	}
+	m.sp, m.username, m.tokenRefresh, m.err = sp, c.Username, m.nextRefresh(refresh), ""
 	return nil
 }
 
@@ -232,11 +340,11 @@ func (m *Music) finishPair(ctx context.Context, conf *oauth2.Config, da *oauth2.
 		return fmt.Errorf("that code was approved by Spotify account %q, but ghost is linked to %q", acc.Username(), userID)
 	}
 	creds := &MusicCreds{Username: acc.Username(), Data: acc.StoredCredentials(), DeviceID: deviceID}
-	sp, err := m.dial(ctx, creds)
+	sp, refresh, err := m.dial(ctx, creds)
 	if err != nil {
 		return err
 	}
-	if err := m.commitLink(ctx, creds, sp); err != nil {
+	if err := m.commitLink(ctx, creds, sp, refresh); err != nil {
 		return err
 	}
 	slog.Info("music connection linked")
@@ -246,7 +354,7 @@ func (m *Music) finishPair(ctx context.Context, conf *oauth2.Config, da *oauth2.
 // commitLink persists creds before exposing sp so readers never see a linked
 // client without stored credentials, and checks ctx under m.mu so a concurrent
 // Unlink cannot be overwritten.
-func (m *Music) commitLink(ctx context.Context, creds *MusicCreds, sp *spclient.Spclient) error {
+func (m *Music) commitLink(ctx context.Context, creds *MusicCreds, sp *spclient.Spclient, refresh time.Duration) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if ctx.Err() != nil {
@@ -255,7 +363,8 @@ func (m *Music) commitLink(ctx context.Context, creds *MusicCreds, sp *spclient.
 	if err := m.store.Update(func(s *State) { s.Music = creds }); err != nil {
 		return err
 	}
-	m.sp, m.username, m.err = sp, creds.Username, ""
+	m.sp, m.username, m.tokenRefresh, m.err = sp, creds.Username, m.nextRefresh(refresh), ""
+	m.notify()
 	return nil
 }
 
@@ -267,14 +376,15 @@ func (m *Music) Unlink() error {
 		m.cancel()
 		m.cancel = nil
 	}
-	m.sp, m.username, m.pairing, m.err = nil, "", nil, ""
+	m.sp, m.username, m.tokenRefresh, m.pairing, m.err = nil, "", time.Time{}, nil, ""
+	m.notify()
 	return m.store.Update(func(s *State) { s.Music = nil })
 }
 
 // clientToken asks Spotify for the client token every private request carries.
 // Copied from go-librespot's session package, which can't be imported without
 // cgo: it pulls in the audio decoders.
-func clientToken(c *http.Client, deviceID string) (string, error) {
+func clientToken(ctx context.Context, c *http.Client, deviceID string) (string, time.Duration, error) {
 	body, err := proto.Marshal(&pbhttp.ClientTokenRequest{
 		RequestType: pbhttp.ClientTokenRequestType_REQUEST_CLIENT_DATA_REQUEST,
 		Request: &pbhttp.ClientTokenRequest_ClientData{ClientData: &pbhttp.ClientDataRequest{
@@ -287,28 +397,46 @@ func clientToken(c *http.Client, deviceID string) (string, error) {
 		}},
 	})
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
-	req, _ := http.NewRequest("POST", "https://clienttoken.spotify.com/v1/clienttoken", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://clienttoken.spotify.com/v1/clienttoken", bytes.NewReader(body))
+	if err != nil {
+		return "", 0, err
+	}
 	req.Header.Set("Accept", "application/x-protobuf")
 	req.Header.Set("User-Agent", librespot.UserAgent())
 	resp, err := c.Do(req)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return "", 0, err
+	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("client token: %s", resp.Status)
+		return "", 0, fmt.Errorf("client token: %s", resp.Status)
 	}
 	var out pbhttp.ClientTokenResponse
 	if err := proto.Unmarshal(b, &out); err != nil {
-		return "", err
+		return "", 0, err
 	}
 	if out.ResponseType != pbhttp.ClientTokenResponseType_RESPONSE_GRANTED_TOKEN_RESPONSE {
-		return "", fmt.Errorf("client token: Spotify answered %v", out.ResponseType)
+		return "", 0, fmt.Errorf("client token: Spotify answered %v", out.ResponseType)
 	}
-	return out.GetGrantedToken().Token, nil
+	gt := out.GetGrantedToken()
+	tok := gt.GetToken()
+	if tok == "" {
+		return "", 0, errors.New("client token: Spotify returned an empty token")
+	}
+	var refresh time.Duration
+	if sec := gt.GetRefreshAfterSeconds(); sec > 0 {
+		refresh = time.Duration(sec) * time.Second
+	} else if exp := gt.GetExpiresAfterSeconds(); exp > 0 {
+		d := time.Duration(exp) * time.Second
+		refresh = d - min(d/5, 5*time.Minute)
+	}
+	return tok, refresh, nil
 }
 
 type ctxRoundTripper struct {

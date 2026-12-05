@@ -444,10 +444,19 @@ func (h *apiHandlers) musicLibrary(ctx context.Context, cache string) ([]Playlis
 			owners = append(owners, p.Owner)
 		}
 	}
+	const libraryConcurrency = 8
+	sem := make(chan struct{}, libraryConcurrency)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
+ownersLoop:
 	for _, owner := range owners {
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+			break ownersLoop
+		}
 		wg.Go(func() {
+			defer func() { <-sem }()
 			n := h.music.OwnerName(ctx, owner)
 			mu.Lock()
 			names[owner] = n
@@ -463,9 +472,18 @@ func (h *apiHandlers) musicLibrary(ctx context.Context, cache string) ([]Playlis
 		out = append(out, p)
 	}
 	// Playlists without a picture of their own get a mosaic, as in Spotify.
+coversLoop:
 	for i := range out {
 		if out[i].Image == "" && out[i].URI != "" {
-			wg.Go(func() { out[i].Image = h.music.Cover(ctx, out[i].URI) })
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				break coversLoop
+			}
+			wg.Go(func() {
+				defer func() { <-sem }()
+				out[i].Image = h.music.Cover(ctx, out[i].URI)
+			})
 		}
 	}
 	wg.Wait()
