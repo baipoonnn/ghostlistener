@@ -8,10 +8,57 @@
 	import { nowPlaying, COUNTED_MS } from '#lib/track.js';
 	import { trackTime } from '#lib/format.js';
 
+	let { compact = false }: { compact?: boolean } = $props();
+
 	const np = $derived(nowPlaying(app.status, app.now));
 	const pct = $derived(np && np.durationMs ? (np.positionMs / np.durationMs) * 100 : 0);
 </script>
 
+{#if compact}
+	<section class="flex flex-col gap-3 rounded-lg bg-black/30 p-4" aria-label="Now playing">
+		<div class="flex items-center justify-between gap-2">
+			<h2 class="truncate text-sm font-bold text-muted-foreground">
+				{np ? `Now playing · ${np.ghost ? app.chosen.name : np.device}` : 'Now playing'}
+			</h2>
+			{#if np && np.positionMs >= COUNTED_MS}
+				<span class="shrink-0 text-primary" title="Played 30 s: counts as a stream">
+					<CircleCheckIcon class="size-5" />
+					<span class="sr-only">Counts as a stream</span>
+				</span>
+			{/if}
+		</div>
+		{#if np}
+			<div class="flex items-center gap-3">
+				<Cover src={np.art} name={np.album || np.title} class="size-16 rounded-md shadow-lg shadow-black/40" />
+				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+					<p class="truncate font-bold tracking-tight" title={np.title}>{np.title}</p>
+					<p class="truncate text-sm text-muted-foreground">{np.artists}</p>
+					<p class="flex items-center gap-1.5 text-xs font-medium {np.ghost ? 'text-primary' : 'text-muted-foreground'}">
+						{#if np.ghost}<GhostIcon class="size-3.5 shrink-0" />{:else}<SpeakerIcon class="size-3.5 shrink-0" />{/if}
+						<span class="truncate">{np.playing ? 'Playing on' : 'Paused on'} {np.device}</span>
+					</p>
+				</div>
+			</div>
+			<div class="flex flex-col gap-1">
+				<div
+					class="relative h-1 overflow-hidden rounded-full bg-[#4d4d4d]"
+					role="progressbar"
+					aria-label="Track position"
+					aria-valuemin={0}
+					aria-valuemax={Math.round(np.durationMs / 1000)}
+					aria-valuenow={Math.round(np.positionMs / 1000)}
+				>
+					<div class="absolute inset-y-0 left-0 rounded-full bg-foreground" style:width="{pct}%"></div>
+				</div>
+				<div class="flex justify-between text-xs text-muted-foreground tabular-nums">
+					<span>{trackTime(np.positionMs)}</span><span>{trackTime(np.durationMs)}</span>
+				</div>
+			</div>
+		{:else}
+			<p class="text-sm text-muted-foreground">Nothing is playing on your Spotify devices.</p>
+		{/if}
+	</section>
+{:else}
 <div class="flex flex-col gap-4 p-4">
 	<h2 class="truncate font-bold">{np?.ghost ? app.chosen.name : np ? np.device : 'Now playing'}</h2>
 
@@ -62,3 +109,4 @@
 		<GhostControls />
 	</div>
 </div>
+{/if}

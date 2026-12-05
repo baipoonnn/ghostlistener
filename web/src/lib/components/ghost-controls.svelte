@@ -32,7 +32,7 @@
 		const ours = status.soloist;
 		switch (status.mode) {
 			case 'afk':
-				return { title: 'Ghost is listening', line: "Playing while you're away. See Now playing below." };
+				return { title: 'Ghost is listening', line: "Playing while you're away." };
 			case 'user':
 				return {
 					title: "You're listening",

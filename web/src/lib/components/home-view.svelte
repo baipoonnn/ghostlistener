@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import GhostControls from './ghost-controls.svelte';
+	import NowPlayingPanel from './now-playing-panel.svelte';
 	import MusicLink from './music-link.svelte';
 	import WifiOffIcon from '@lucide/svelte/icons/wifi-off';
 	import { app } from '#lib/app.svelte.js';
@@ -31,11 +32,14 @@
 
 	<h1 class="sr-only">Home</h1>
 
-	<!-- Below xl the right panel is hidden, so its controls live here. -->
+	<!-- Below xl the right panel is hidden, so its controls and now playing live here. -->
 	<div class="lg:hidden"><MusicLink /></div>
 
-	<div class="rounded-lg bg-black/30 p-4 xl:hidden">
-		<GhostControls />
+	<div class="flex flex-col gap-4 xl:hidden">
+		<div class="rounded-lg bg-black/30 p-4">
+			<GhostControls />
+		</div>
+		<NowPlayingPanel compact />
 	</div>
 
 	{#await import('./stats-sections.svelte')}

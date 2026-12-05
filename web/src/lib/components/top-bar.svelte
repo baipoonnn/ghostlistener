@@ -2,6 +2,7 @@
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import logo from '#lib/assets/favicon.svg';
 	import SearchIcon from '@lucide/svelte/icons/search';
+	import LibraryIcon from '@lucide/svelte/icons/library';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import XIcon from '@lucide/svelte/icons/x';
 	import UnlinkIcon from '@lucide/svelte/icons/unlink';
@@ -22,6 +23,15 @@
 	</button>
 
 	<div class="flex min-w-0 flex-1 items-center justify-center gap-2">
+		<button
+			type="button"
+			class="target grid size-12 shrink-0 place-items-center rounded-full bg-elevated text-muted-foreground hover:scale-[1.04] hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground lg:hidden"
+			aria-label="Your Library"
+			title="Your Library"
+			onclick={() => (app.pickerOpen = true)}
+		>
+			<LibraryIcon class="size-5" />
+		</button>
 		<search class="w-full max-w-[474px] min-w-0">
 			<label
 				class="group flex h-12 items-center gap-3 rounded-full bg-elevated px-3 text-muted-foreground hover:bg-highlight hover:ring-1 hover:ring-[#3e3e3e] focus-within:ring-2 focus-within:ring-foreground"
