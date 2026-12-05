@@ -139,7 +139,7 @@ func (h *apiHandlers) getSettings(w http.ResponseWriter, r *http.Request) {
 
 func (h *apiHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 	var s Settings
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&s); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())

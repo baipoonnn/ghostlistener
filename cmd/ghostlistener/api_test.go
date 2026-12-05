@@ -1,7 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -57,5 +62,62 @@ func TestSearchResults(t *testing.T) {
 	}
 	if got.Playlists == nil || len(got.Playlists) != 0 {
 		t.Errorf("playlists should be an empty list, got %#v", got.Playlists)
+	}
+}
+
+func TestPutSettingsBodyLimit(t *testing.T) {
+	store, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &apiHandlers{store: store}
+
+	mosaicURL := "https://mosaic.scdn.co/640/" + strings.Repeat("a", 160)
+	mkList := func(prefix string) []Source {
+		list := make([]Source, 50)
+		for i := range list {
+			id := fmt.Sprintf("%s%020d", prefix, i)
+			list[i] = Source{
+				URI:    "spotify:playlist:" + id,
+				Name:   fmt.Sprintf("Playlist %s #%02d with a typical title", prefix, i),
+				Image:  mosaicURL,
+				Tracks: 120,
+			}
+		}
+		return list
+	}
+	payload := Settings{
+		Enabled:      true,
+		GraceMinutes: 5,
+		Mode:         "pool",
+		Context:      Source{URI: "spotify:playlist:0000000000000000000000", Name: "Default", Image: mosaicURL, Tracks: 50},
+		Queue:        mkList("q1"),
+		Pool:         mkList("p1"),
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(body) <= 4096 {
+		t.Fatalf("expected test payload > 4096 bytes, got %d", len(body))
+	}
+
+	req := httptest.NewRequest(http.MethodPut, "/api/settings", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	h.putSettings(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT /api/settings status = %d, body = %s, want 200", rec.Code, rec.Body.String())
+	}
+	if len(store.Get().Settings.Pool) != 50 || len(store.Get().Settings.Queue) != 50 {
+		t.Fatalf("saved lengths = (%d, %d), want (50, 50)", len(store.Get().Settings.Queue), len(store.Get().Settings.Pool))
+	}
+
+	// Oversized payload (> 128 KiB) must still be rejected.
+	big := bytes.Repeat([]byte("a"), (128<<10)+64)
+	req2 := httptest.NewRequest(http.MethodPut, "/api/settings", bytes.NewReader(big))
+	rec2 := httptest.NewRecorder()
+	h.putSettings(rec2, req2)
+	if rec2.Code != http.StatusBadRequest {
+		t.Fatalf("oversized PUT /api/settings status = %d, want 400", rec2.Code)
 	}
 }
