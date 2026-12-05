@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Cover from './cover.svelte';
 	import PlayIcon from '@lucide/svelte/icons/play';
-	import ListPlusIcon from '@lucide/svelte/icons/list-plus';
+	import QueueIcon from './queue-icon.svelte';
 	import Volume2Icon from '@lucide/svelte/icons/volume-2';
 	import { app, kindOf, toSource } from '#lib/app.svelte.js';
 	import type { SearchItem } from '#lib/api.js';
@@ -29,13 +29,13 @@
 		<Cover src={item.image} name={item.name} round={kind === 'artist'} class="w-full shadow-lg shadow-black/40" />
 		<button
 			type="button"
-			class="pointer-events-auto absolute top-2 right-2 z-10 grid size-9 place-items-center rounded-full bg-black/70 text-foreground transition-opacity hover:scale-105 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {queued
+			class="group/queue pointer-events-auto absolute top-2 right-2 z-10 grid size-9 place-items-center rounded-full bg-black/70 text-foreground transition-opacity hover:scale-105 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {queued
 				? 'text-foreground md:opacity-100'
 				: ''}"
-			aria-label={queued ? `${item.name} is in ghost's queue` : `Add ${item.name} to ghost's queue`}
-			onclick={() => app.enqueue(toSource(item))}
+			aria-label={queued ? `Remove ${item.name} from ${app.queueName}` : `Add ${item.name} to ${app.queueName}`}
+			onclick={() => app.toggleQueued(toSource(item))}
 		>
-			<ListPlusIcon class="size-5" />
+			<QueueIcon {queued} />
 		</button>
 		{#if playing}
 			<span class="absolute right-2 bottom-2 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/40">

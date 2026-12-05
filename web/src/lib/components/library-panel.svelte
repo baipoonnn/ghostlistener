@@ -7,7 +7,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import Volume2Icon from '@lucide/svelte/icons/volume-2';
 	import PinIcon from '@lucide/svelte/icons/pin';
-	import ListPlusIcon from '@lucide/svelte/icons/list-plus';
+	import QueueIcon from './queue-icon.svelte';
 	import { app, LIKED_SONGS, toSource } from '#lib/app.svelte.js';
 	import { pluralize } from '#lib/format.js';
 	import type { Playlist } from '#lib/api.js';
@@ -125,13 +125,13 @@
 					{:else}
 						<button
 							type="button"
-							class="target grid size-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {queued
+							class="group/queue target grid size-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {queued
 								? 'text-foreground md:opacity-100'
 								: ''}"
-							aria-label={queued ? `${p.name} is in ghost's queue` : `Add ${p.name} to ghost's queue`}
-							onclick={() => app.enqueue(toSource(p))}
+							aria-label={queued ? `Remove ${p.name} from ${app.queueName}` : `Add ${p.name} to ${app.queueName}`}
+							onclick={() => app.toggleQueued(toSource(p))}
 						>
-							<ListPlusIcon class="size-5" />
+							<QueueIcon {queued} />
 						</button>
 					{/if}
 				</span>

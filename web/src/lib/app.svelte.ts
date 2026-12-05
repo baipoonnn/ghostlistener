@@ -135,6 +135,11 @@ class App {
 	/** What is playing on ghost's device right now, if anything. */
 	playingUri = $derived(this.status?.mode === 'afk' ? (this.status.turn?.uri ?? null) : null);
 
+	/** Where enqueue puts things, for labels: "the pool" or "ghost's queue". */
+	get queueName() {
+		return this.pooled ? 'the pool' : "ghost's queue";
+	}
+
 	/** In the queue (classic) or the pool. */
 	queued(uri: string) {
 		return (this.pooled ? this.pool : this.queue).some((s) => s.uri === uri);
@@ -353,12 +358,21 @@ class App {
 		}, `Added ${clean.name} to ${where}`);
 	}
 
-	dequeue(uri: string) {
-		this.save((cur) =>
-			cur.mode === 'pool'
-				? { pool: (cur.pool ?? []).filter((s) => s.uri !== uri).map(this.#compact) }
-				: { queue: (cur.queue ?? []).filter((s) => s.uri !== uri).map(this.#compact) }
+	dequeue(uri: string, done?: string, undo?: () => void) {
+		this.save(
+			(cur) =>
+				cur.mode === 'pool'
+					? { pool: (cur.pool ?? []).filter((s) => s.uri !== uri).map(this.#compact) }
+					: { queue: (cur.queue ?? []).filter((s) => s.uri !== uri).map(this.#compact) },
+			done,
+			undo
 		);
+	}
+
+	/** Adds src to the pool or queue, or takes it out when it is already there. */
+	toggleQueued(src: Source) {
+		if (!this.queued(src.uri)) return this.enqueue(src);
+		this.dequeue(src.uri, `Removed ${src.name} from ${this.queueName}`, () => this.enqueue(src));
 	}
 
 	clearQueue() {

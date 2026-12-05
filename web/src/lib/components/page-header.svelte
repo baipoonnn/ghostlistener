@@ -2,7 +2,7 @@
 	import Cover from './cover.svelte';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import PlayIcon from '@lucide/svelte/icons/play';
-	import ListPlusIcon from '@lucide/svelte/icons/list-plus';
+	import QueueIcon from './queue-icon.svelte';
 	import Volume2Icon from '@lucide/svelte/icons/volume-2';
 	import { app, toSource } from '#lib/app.svelte.js';
 	import type { SearchItem } from '#lib/api.js';
@@ -51,12 +51,13 @@
 		{/if}
 		<button
 			type="button"
-			class="flex h-9 items-center gap-2 rounded-full border border-[#7c7c7c] px-4 text-sm font-bold hover:scale-[1.04] hover:border-foreground {queued
+			class="group/queue flex h-9 items-center gap-2 rounded-full border border-[#7c7c7c] px-4 text-sm font-bold hover:scale-[1.04] hover:border-foreground {queued
 				? 'border-foreground text-foreground'
 				: ''}"
-			onclick={() => app.enqueue(toSource(item))}
+			aria-label={queued ? `Remove ${item.name} from ${app.queueName}` : undefined}
+			onclick={() => app.toggleQueued(toSource(item))}
 		>
-			<ListPlusIcon class="size-4" />
+			<QueueIcon {queued} class="size-4" />
 			{queued ? 'In queue' : 'Add to queue'}
 		</button>
 	</div>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Cover from './cover.svelte';
 	import PlayIcon from '@lucide/svelte/icons/play';
-	import ListPlusIcon from '@lucide/svelte/icons/list-plus';
+	import QueueIcon from './queue-icon.svelte';
 	import Volume2Icon from '@lucide/svelte/icons/volume-2';
 	import { app, toSource } from '#lib/app.svelte.js';
 	import { trackTime } from '#lib/format.js';
@@ -70,13 +70,13 @@
 		{:else}
 			<button
 				type="button"
-				class="target grid size-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {queued
+				class="group/queue target grid size-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 {queued
 					? 'text-foreground md:opacity-100'
 					: ''}"
-				aria-label={queued ? `${t.name} is in ghost's queue` : `Add ${t.name} to ghost's queue`}
-				onclick={() => app.enqueue(toSource(t))}
+				aria-label={queued ? `Remove ${t.name} from ${app.queueName}` : `Add ${t.name} to ${app.queueName}`}
+				onclick={() => app.toggleQueued(toSource(t))}
 			>
-				<ListPlusIcon class="size-5" />
+				<QueueIcon {queued} />
 			</button>
 		{/if}
 	</span>

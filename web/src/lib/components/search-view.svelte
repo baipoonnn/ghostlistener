@@ -7,7 +7,7 @@
 	import SongRow from './song-row.svelte';
 	import MediaCard from './media-card.svelte';
 	import PlayIcon from '@lucide/svelte/icons/play';
-	import ListPlusIcon from '@lucide/svelte/icons/list-plus';
+	import QueueIcon from './queue-icon.svelte';
 	import SearchXIcon from '@lucide/svelte/icons/search-x';
 	import { app, kindOf, KIND_LABEL, toSource } from '#lib/app.svelte.js';
 	import type { SearchItem } from '#lib/api.js';
@@ -137,11 +137,11 @@
 								<span class="absolute right-5 bottom-5 z-10 flex items-center gap-2">
 									<button
 										type="button"
-										class="grid size-10 place-items-center rounded-full bg-black/60 hover:scale-105"
-										aria-label="Add {top.name} to ghost's queue"
-										onclick={() => app.enqueue(toSource(top))}
+										class="group/queue grid size-10 place-items-center rounded-full bg-black/60 hover:scale-105"
+										aria-label={app.queued(top.uri) ? `Remove ${top.name} from ${app.queueName}` : `Add ${top.name} to ${app.queueName}`}
+										onclick={() => app.toggleQueued(toSource(top))}
 									>
-										<ListPlusIcon class="size-5" />
+										<QueueIcon queued={app.queued(top.uri)} />
 									</button>
 									{#if kind !== 'track'}
 										<button
