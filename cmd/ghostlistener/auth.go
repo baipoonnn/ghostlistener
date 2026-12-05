@@ -112,6 +112,10 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 // logout ends every session by replacing the key that signs them. With one
 // linked account that is the same as ending this one.
 func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
+	if a.user(r) == "" {
+		http.Error(w, "sign in first", http.StatusUnauthorized)
+		return
+	}
 	err := a.store.Update(func(s *State) {
 		s.SessionKey = make([]byte, 32)
 		rand.Read(s.SessionKey)

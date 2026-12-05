@@ -51,7 +51,28 @@ func TestSessionLinkedAccountAndLogout(t *testing.T) {
 	if got := a.user(req(alice)); got != "alice" {
 		t.Fatalf("alice: got %q", got)
 	}
-	a.logout(httptest.NewRecorder(), httptest.NewRequest("POST", "/logout", nil))
+	// Unauthenticated logout must not rotate SessionKey or invalidate sessions.
+	revBefore, _ := store.Revs()
+	unauthRec := httptest.NewRecorder()
+	a.logout(unauthRec, httptest.NewRequest("POST", "/logout", nil))
+	if unauthRec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated logout: got %d, want 401", unauthRec.Code)
+	}
+	if revAfter, _ := store.Revs(); revAfter != revBefore {
+		t.Fatalf("unauthenticated logout mutated state: rev %d -> %d", revBefore, revAfter)
+	}
+	if got := a.user(req(alice)); got != "alice" {
+		t.Fatalf("alice's cookie broke after unauthenticated logout: %q", got)
+	}
+
+	// Authenticated logout rotates SessionKey and invalidates existing cookies.
+	logoutReq := httptest.NewRequest("POST", "/logout", nil)
+	logoutReq.Header.Set("Cookie", sessionCookie+"="+alice)
+	logoutRec := httptest.NewRecorder()
+	a.logout(logoutRec, logoutReq)
+	if logoutRec.Code != http.StatusNoContent {
+		t.Fatalf("authenticated logout: got %d, want 204", logoutRec.Code)
+	}
 	if got := a.user(req(alice)); got != "" {
 		t.Errorf("alice's old cookie still works after logout: %q", got)
 	}

@@ -29,6 +29,8 @@ func TestRoutes(t *testing.T) {
 		{"GET", "/api/albums/x", "", 401, "sign in"},
 		{"PUT", "/api/settings", "", 401, "sign in"},
 		{"PUT", "/api/settings", "cross-site", 403, ""}, // CSRF refused before auth
+		{"POST", "/logout", "", 401, "sign in"},
+		{"POST", "/logout", "cross-site", 403, ""},
 		{"GET", "/healthz", "", 200, "ok"},
 	}
 	for _, c := range cases {
