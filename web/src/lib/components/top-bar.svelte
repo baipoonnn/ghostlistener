@@ -84,15 +84,16 @@
 					<UnlinkIcon /> Unlink music connection
 				</DropdownMenu.Item>
 			{/if}
-			<DropdownMenu.Item>
-				{#snippet child({ props })}
-					<a {...props} href="/logout" data-sveltekit-reload>
-						<LogOutIcon /> Log out
-					</a>
-				{/snippet}
+			<DropdownMenu.Item
+				onclick={async () => {
+					await fetch('/logout', { method: 'POST' }).catch(() => {});
+					location.assign('/');
+				}}
+			>
+				<LogOutIcon /> Log out
 			</DropdownMenu.Item>
 			<p class="px-2 pb-1.5 text-xs text-muted-foreground">
-				Logging out only closes this dashboard. Ghost keeps running on the server.
+				Logging out signs out every browser. Ghost keeps playing on the server.
 			</p>
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>

@@ -88,9 +88,10 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// One linked account; the first allowed user to sign in owns
-	// playback. Phase 4 keys tokens by user for multi-account.
+	// playback and is the only one let in. Phase 4 keys state by user.
+	linkedOther := false
 	err = a.store.Update(func(s *State) {
-		if s.UserID == "" || s.UserID == me.ID {
+		if linkedOther = s.UserID != "" && s.UserID != me.ID; !linkedOther {
 			s.UserID, s.Token = me.ID, tok
 		}
 	})
@@ -98,14 +99,29 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not save your sign-in.", http.StatusInternalServerError)
 		return
 	}
+	if linkedOther {
+		slog.Warn("sign-in refused: another account is linked", "user", me.ID)
+		http.Error(w, "This ghostlistener is linked to another Spotify account.", http.StatusForbidden)
+		return
+	}
 	slog.Info("signed in", "user", me.ID)
 	a.setCookie(w, sessionCookie, a.sign(me.ID, time.Now().Add(sessionTTL)), sessionTTL)
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
+// logout ends every session by replacing the key that signs them. With one
+// linked account that is the same as ending this one.
 func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
+	err := a.store.Update(func(s *State) {
+		s.SessionKey = make([]byte, 32)
+		rand.Read(s.SessionKey)
+	})
+	if err != nil {
+		http.Error(w, "Could not end the session.", http.StatusInternalServerError)
+		return
+	}
 	a.setCookie(w, sessionCookie, "", -time.Second)
-	http.Redirect(w, r, "/", http.StatusFound)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func valueOf(c *http.Cookie, err error) string {
@@ -141,6 +157,9 @@ func (a *Auth) user(r *http.Request) string {
 		return ""
 	}
 	if !slices.Contains(a.cfg.AllowedUsers, user) { // removed from the allowlist since
+		return ""
+	}
+	if linked := a.store.Get().UserID; linked != "" && linked != user {
 		return ""
 	}
 	return user

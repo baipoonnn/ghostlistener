@@ -57,7 +57,7 @@ func routes(auth *Auth, h *apiHandlers) http.Handler {
 	mux.Handle("GET /", uiHandler())
 	mux.HandleFunc("GET /login", auth.login)
 	mux.HandleFunc("GET /callback", auth.callback)
-	mux.HandleFunc("GET /logout", auth.logout)
+	mux.HandleFunc("POST /logout", auth.logout)
 	mux.HandleFunc("GET /api/status", auth.require(h.status))
 	mux.HandleFunc("GET /api/settings", auth.require(h.getSettings))
 	mux.HandleFunc("PUT /api/settings", auth.require(h.putSettings))
