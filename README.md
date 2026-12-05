@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/baipoonnn/ghostlistener/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/baipoonnn/ghostlistener?label=release"></a>
   <a href="https://github.com/baipoonnn/ghostlistener/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/baipoonnn/ghostlistener/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/baipoonnn/ghostlistener"></a>
+  <a href="LICENSE"><img alt="GPL-3.0 license" src="https://img.shields.io/github/license/baipoonnn/ghostlistener"></a>
 </p>
 
 <p align="center">
@@ -140,5 +140,6 @@ protocol, which is a further step away from Spotify's terms.
 <h2 id="contributing"><img src="docs/images/sections/contributing.svg" alt="Contributing" width="100%"></h2>
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to build and test it, and
-[SECURITY.md](SECURITY.md) to report a vulnerability. ghostlistener is MIT
-licensed.
+[SECURITY.md](SECURITY.md) to report a vulnerability. ghostlistener is licensed
+under the GPL-3.0, because it builds in
+[go-librespot](https://github.com/devgianlu/go-librespot), which is GPL-3.0.
