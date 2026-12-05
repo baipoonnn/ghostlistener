@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -48,21 +49,45 @@ func loadConfig(getenv func(string) string) (Config, error) {
 	}
 
 	var errs []error
-	if c.ClientID == "" {
-		errs = append(errs, errors.New("SPOTIFY_CLIENT_ID is required: create an app at developer.spotify.com"))
+	switch {
+	case c.ClientID == "":
+		errs = append(errs, errors.New("SPOTIFY_CLIENT_ID is not set. Create an app at developer.spotify.com, copy its Client ID, and set SPOTIFY_CLIENT_ID in your compose file or .env."))
+	case strings.EqualFold(c.ClientID, "your-spotify-app-client-id"):
+		errs = append(errs, errors.New("SPOTIFY_CLIENT_ID is still the example placeholder. Replace it with the Client ID from your app at developer.spotify.com."))
 	}
 	// Fail closed: without an allowlist anyone who can reach the page could link their account.
-	if len(c.AllowedUsers) == 0 {
-		errs = append(errs, errors.New("GHOST_ALLOWED_USERS is required: comma-separated Spotify user IDs"))
+	switch {
+	case len(c.AllowedUsers) == 0:
+		errs = append(errs, errors.New("GHOST_ALLOWED_USERS is not set. Set it to your Spotify user ID (comma-separated for multiple) so only your account can sign in."))
+	case slices.ContainsFunc(c.AllowedUsers, func(id string) bool { return strings.EqualFold(id, "your-spotify-username") }):
+		errs = append(errs, errors.New(`GHOST_ALLOWED_USERS still contains the example placeholder "your-spotify-username". Replace it with your real Spotify user ID.`))
 	}
 	if u, err := url.Parse(c.BaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		errs = append(errs, fmt.Errorf("GHOST_BASE_URL %q must be an http(s) URL", c.BaseURL))
+		errs = append(errs, fmt.Errorf("GHOST_BASE_URL %q is not a valid URL. Include http:// or https:// and a host, for example https://ghost.example.com or http://127.0.0.1:8080.", c.BaseURL))
 	} else {
 		u.Scheme = strings.ToLower(u.Scheme)
-		c.BaseURL = strings.TrimRight(u.String(), "/")
+		switch {
+		case u.RawQuery != "" || u.Fragment != "":
+			errs = append(errs, fmt.Errorf("GHOST_BASE_URL %q cannot include a query string or fragment. Use only the site address, for example https://ghost.example.com.", c.BaseURL))
+		case strings.HasSuffix(strings.ToLower(strings.TrimRight(u.Path, "/")), "/callback"):
+			errs = append(errs, fmt.Errorf("GHOST_BASE_URL %q should not end with /callback. Ghostlistener adds /callback automatically, so remove /callback from GHOST_BASE_URL.", c.BaseURL))
+		case u.Scheme == "http" && strings.EqualFold(u.Hostname(), "localhost"):
+			errs = append(errs, fmt.Errorf("GHOST_BASE_URL %q uses http://localhost, which Spotify rejects as a redirect URI. Use http://127.0.0.1 with the same port, or serve it behind https://.", c.BaseURL))
+		case u.Scheme == "http" && !isLoopbackIP(u.Hostname()):
+			errs = append(errs, fmt.Errorf("GHOST_BASE_URL %q uses plain http:// on a non-loopback address, which Spotify rejects. Put ghostlistener behind HTTPS (such as nginx or Caddy) and use https://, or use http://127.0.0.1 for local access.", c.BaseURL))
+		default:
+			c.BaseURL = strings.TrimRight(u.String(), "/")
+		}
+	}
+	if err := validateListenAddr(c.Listen); err != nil {
+		errs = append(errs, err)
 	}
 	if u, err := url.Parse(c.SoloistWS); err != nil || (u.Scheme != "ws" && u.Scheme != "wss") || u.Host == "" {
-		errs = append(errs, fmt.Errorf("SOLOIST_WS %q must be a ws(s) URL", c.SoloistWS))
+		if err == nil && (strings.EqualFold(u.Scheme, "http") || strings.EqualFold(u.Scheme, "https")) && u.Host != "" {
+			errs = append(errs, fmt.Errorf("SOLOIST_WS %q uses %s:// instead of a WebSocket URL. Change it to ws:// or wss://, for example ws://127.0.0.1:3679.", c.SoloistWS, strings.ToLower(u.Scheme)))
+		} else {
+			errs = append(errs, fmt.Errorf("SOLOIST_WS %q is not a valid WebSocket URL. Start it with ws:// or wss:// and include a host, for example ws://127.0.0.1:3679.", c.SoloistWS))
+		}
 	} else {
 		u.Scheme = strings.ToLower(u.Scheme)
 		c.SoloistWS = u.String()
@@ -70,21 +95,42 @@ func loadConfig(getenv func(string) string) (Config, error) {
 			slog.Warn("SOLOIST_WS uses unencrypted ws:// on a non-loopback host", "url", c.SoloistWS)
 		}
 	}
-	secs, err := strconv.Atoi(get("GHOST_POLL_SECONDS", "20"))
+	rawPoll := get("GHOST_POLL_SECONDS", "20")
+	secs, err := strconv.Atoi(rawPoll)
 	if err != nil || secs < 5 {
-		errs = append(errs, errors.New("GHOST_POLL_SECONDS must be a whole number, 5 or more"))
+		errs = append(errs, fmt.Errorf("GHOST_POLL_SECONDS %q must be a whole number of at least 5 seconds (default is 20).", rawPoll))
 	}
 	c.Poll = time.Duration(secs) * time.Second
-	if c.UpdateCheck, err = strconv.ParseBool(get("GHOST_UPDATE_CHECK", "true")); err != nil {
-		errs = append(errs, errors.New("GHOST_UPDATE_CHECK must be true or false"))
+	rawUpdateCheck := get("GHOST_UPDATE_CHECK", "true")
+	if c.UpdateCheck, err = strconv.ParseBool(rawUpdateCheck); err != nil {
+		errs = append(errs, fmt.Errorf("GHOST_UPDATE_CHECK %q must be true or false.", rawUpdateCheck))
 	}
 	return c, errors.Join(errs...)
+}
+
+func validateListenAddr(addr string) error {
+	if strings.Contains(addr, "://") {
+		return fmt.Errorf("GHOST_LISTEN %q should be a host:port address without http://, for example 127.0.0.1:8080 or :8080.", addr)
+	}
+	_, portStr, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("GHOST_LISTEN %q must be a host:port address, for example 127.0.0.1:8080 or 0.0.0.0:8080.", addr)
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || port < 0 || port > 65535 {
+		return fmt.Errorf("GHOST_LISTEN %q has an invalid port %q. Use a port number between 1 and 65535 (for example 127.0.0.1:8080).", addr, portStr)
+	}
+	return nil
+}
+
+func isLoopbackIP(host string) bool {
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func isLoopbackHost(host string) bool {
 	if strings.EqualFold(host, "localhost") {
 		return true
 	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return isLoopbackIP(host)
 }

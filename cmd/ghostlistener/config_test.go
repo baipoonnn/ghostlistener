@@ -1,6 +1,12 @@
 package main
 
-import "testing"
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"strings"
+	"testing"
+)
 
 func mapGetenv(m map[string]string) func(string) string {
 	return func(k string) string { return m[k] }
@@ -57,5 +63,76 @@ func TestLoadConfigValidatesSoloistWS(t *testing.T) {
 		if _, err := loadConfig(mapGetenv(base(bad))); err == nil {
 			t.Errorf("SOLOIST_WS=%q: expected validation error, got nil", bad)
 		}
+	}
+}
+
+func TestLoadConfigActionableErrors(t *testing.T) {
+	valid := func(overrides map[string]string) map[string]string {
+		m := map[string]string{
+			"SPOTIFY_CLIENT_ID":   "cid",
+			"GHOST_ALLOWED_USERS": "alice",
+		}
+		for k, v := range overrides {
+			m[k] = v
+		}
+		return m
+	}
+
+	// Valid loopback IPv4/IPv6 HTTP and listen addresses still pass.
+	for _, tc := range []map[string]string{
+		{"GHOST_BASE_URL": "http://127.0.0.1:8080", "GHOST_LISTEN": "127.0.0.1:8080"},
+		{"GHOST_BASE_URL": "http://[::1]:8080", "GHOST_LISTEN": "[::1]:8080"},
+		{"GHOST_BASE_URL": "https://ghost.example.com", "GHOST_LISTEN": ":8080"},
+	} {
+		if _, err := loadConfig(mapGetenv(valid(tc))); err != nil {
+			t.Errorf("valid config %v returned error: %v", tc, err)
+		}
+	}
+
+	cases := []struct {
+		name      string
+		overrides map[string]string
+		wantSub   string
+	}{
+		{"placeholder client id", map[string]string{"SPOTIFY_CLIENT_ID": "your-spotify-app-client-id"}, "placeholder"},
+		{"placeholder allowed user", map[string]string{"GHOST_ALLOWED_USERS": "your-spotify-username"}, "placeholder"},
+		{"base url with callback", map[string]string{"GHOST_BASE_URL": "https://ghost.example.com/callback"}, "/callback"},
+		{"base url localhost http", map[string]string{"GHOST_BASE_URL": "http://localhost:8080"}, "127.0.0.1"},
+		{"base url remote http", map[string]string{"GHOST_BASE_URL": "http://ghost.example.com"}, "https://"},
+		{"base url query string", map[string]string{"GHOST_BASE_URL": "https://ghost.example.com?a=1"}, "query string"},
+		{"listen with scheme", map[string]string{"GHOST_LISTEN": "http://127.0.0.1:8080"}, "without http://"},
+		{"listen missing host colon", map[string]string{"GHOST_LISTEN": "8080"}, "host:port"},
+		{"listen out of range port", map[string]string{"GHOST_LISTEN": "127.0.0.1:70000"}, "invalid port"},
+		{"soloist http scheme", map[string]string{"SOLOIST_WS": "http://127.0.0.1:3679"}, "ws://"},
+	}
+	for _, tc := range cases {
+		_, err := loadConfig(mapGetenv(valid(tc.overrides)))
+		if err == nil {
+			t.Errorf("%s: expected error, got nil", tc.name)
+			continue
+		}
+		if !strings.Contains(err.Error(), tc.wantSub) {
+			t.Errorf("%s: error = %q, want substring %q", tc.name, err.Error(), tc.wantSub)
+		}
+	}
+}
+
+func TestStartupErrorFormatting(t *testing.T) {
+	if got := formatStateError("/data", fs.ErrPermission); !strings.Contains(got, "65532") || !strings.Contains(got, "UserNS=keep-id") {
+		t.Errorf("permission state error = %q, want UID 65532 and Podman UserNS guidance", got)
+	}
+	if got := formatStateError("/data", errors.New("mkdir /data: read-only file system")); !strings.Contains(got, ":ro") {
+		t.Errorf("read-only state error = %q, want :ro guidance", got)
+	}
+	var bad map[string]any
+	jsonErr := json.Unmarshal([]byte("{bad"), &bad)
+	if got := formatStateError("/data", jsonErr); !strings.Contains(got, "state.json") {
+		t.Errorf("corrupt json state error = %q, want state.json mentioned", got)
+	}
+	if got := formatListenError("127.0.0.1:8080", errors.New("listen tcp 127.0.0.1:8080: bind: address already in use")); !strings.Contains(got, "GHOST_LISTEN") {
+		t.Errorf("in-use listen error = %q, want GHOST_LISTEN guidance", got)
+	}
+	if got := formatListenError("0.0.0.0:80", fs.ErrPermission); !strings.Contains(got, "1024") {
+		t.Errorf("privileged port error = %q, want 1024 guidance", got)
 	}
 }
