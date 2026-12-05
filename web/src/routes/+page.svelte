@@ -25,7 +25,7 @@
 	onMount(() => app.start());
 </script>
 
-{#if app.signedOut}
+{#if app.auth === 'out'}
 	<main class="grid min-h-dvh place-items-center bg-linear-to-b from-[#2a2a2a] to-background p-6">
 		<div class="flex w-full max-w-md flex-col items-center gap-8 rounded-lg bg-background px-8 py-12 text-center sm:px-12">
 			<img src={logo} alt="" class="size-16" />
@@ -37,6 +37,19 @@
 			</div>
 			<Button size="pill" class="w-full" href="/login" data-sveltekit-reload>Continue with Spotify</Button>
 		</div>
+	</main>
+{:else if app.auth === 'loading'}
+	<main class="grid min-h-dvh place-items-center bg-background p-6">
+		{#if app.statusError}
+			<div class="flex w-full max-w-md flex-col items-center gap-4 rounded-lg bg-card px-8 py-10 text-center">
+				<img src={logo} alt="" class="size-12" />
+				<h1 class="text-xl font-bold tracking-tight">Can't reach ghostlistener</h1>
+				<p class="text-sm text-muted-foreground">{app.statusError}</p>
+				<Button variant="secondary" size="pill" onclick={() => app.refreshStatus()}>Try again</Button>
+			</div>
+		{:else}
+			<img src={logo} alt="Loading ghostlistener" class="size-14 animate-pulse opacity-80" />
+		{/if}
 	</main>
 {:else}
 	<div class="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] pb-2 bg-background">

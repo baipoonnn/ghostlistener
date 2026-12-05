@@ -51,7 +51,13 @@ function message(e: unknown) {
 }
 
 class App {
-	signedOut = $state(false);
+	auth = $state<'loading' | 'in' | 'out'>('loading');
+	get signedOut() {
+		return this.auth === 'out';
+	}
+	set signedOut(v: boolean) {
+		if (v) this.signOut();
+	}
 
 	status = $state<Status | null>(null);
 	/** Last failed status poll; the old status stays on screen marked as stale. */
@@ -83,6 +89,9 @@ class App {
 
 	/** Ticks every second for countdowns and track progress between polls. */
 	now = $state(Date.now());
+	#pollTimer: ReturnType<typeof setInterval> | undefined;
+	#tickTimer: ReturnType<typeof setInterval> | undefined;
+	#mounted = false;
 
 	// Entries saved by older versions may lack a name or cover.
 	#fill = (s: Source): Source => {
@@ -145,16 +154,50 @@ class App {
 		this.save({ mode, pool: pool.slice(0, 50), queue: [] }, 'Pool mode: ghost mixes every song in the pool');
 	}
 
+	#stopTimers() {
+		clearInterval(this.#pollTimer);
+		this.#pollTimer = undefined;
+		clearInterval(this.#tickTimer);
+		this.#tickTimer = undefined;
+	}
+
+	#syncTimers() {
+		this.#stopTimers();
+		if (!this.#mounted || this.auth !== 'in') return;
+		this.now = Date.now();
+		this.#tickTimer = setInterval(() => (this.now = Date.now()), 1000);
+		if (document.visibilityState === 'visible') {
+			this.#pollTimer = setInterval(() => this.refreshStatus(), POLL_MS);
+		}
+	}
+
+	signOut() {
+		if (this.auth === 'out') return;
+		this.auth = 'out';
+		this.#stopTimers();
+		clearTimeout(this.#searchTimer);
+		this.#searchAbort?.abort();
+	}
+
 	#guard(e: unknown, set: (msg: string) => void) {
-		if (e instanceof SignedOut) this.signedOut = true;
+		if (e instanceof SignedOut) this.signOut();
 		else set(message(e));
 	}
 
 	async refreshStatus() {
+		if (this.auth === 'out') return;
 		try {
 			const prev = this.status;
+			const prevAuth = this.auth;
 			this.status = await api.status();
 			this.statusError = '';
+			if (prevAuth !== 'in') {
+				this.auth = 'in';
+				this.#syncTimers();
+				this.loadSettings();
+				this.loadPlaylists();
+				return;
+			}
 			// Ghost edits settings too (a played queue entry leaves), and logs
 			// plays: reload what changed so every open tab stays current.
 			if (prev && prev.settings_rev !== this.status.settings_rev && !this.saving) this.loadSettings();
@@ -194,25 +237,27 @@ class App {
 		}
 	}
 
-	/** Polls status while the tab is visible. Returns a cleanup function. */
+	/** Polls status while the tab is visible and signed in. Returns a cleanup function. */
 	start() {
-		let timer: ReturnType<typeof setInterval> | undefined;
-		const sync = () => {
-			clearInterval(timer);
+		this.#mounted = true;
+		const onVisibility = () => {
+			if (this.auth !== 'in') {
+				this.#stopTimers();
+				return;
+			}
 			if (document.visibilityState === 'visible') {
 				this.refreshStatus();
-				timer = setInterval(() => this.refreshStatus(), POLL_MS);
+				this.#syncTimers();
+			} else {
+				this.#stopTimers();
 			}
 		};
-		sync();
-		const tick = setInterval(() => (this.now = Date.now()), 1000);
-		this.loadSettings();
-		this.loadPlaylists();
-		document.addEventListener('visibilitychange', sync);
+		this.refreshStatus();
+		document.addEventListener('visibilitychange', onVisibility);
 		return () => {
-			clearInterval(timer);
-			clearInterval(tick);
-			document.removeEventListener('visibilitychange', sync);
+			this.#mounted = false;
+			this.#stopTimers();
+			document.removeEventListener('visibilitychange', onVisibility);
 		};
 	}
 
