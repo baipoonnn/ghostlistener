@@ -6,10 +6,35 @@
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import XIcon from '@lucide/svelte/icons/x';
 	import UnlinkIcon from '@lucide/svelte/icons/unlink';
+	import { toast } from 'svelte-sonner';
 	import { app } from '#lib/app.svelte.js';
-	import { api } from '#lib/api.js';
+	import { api, SignedOut } from '#lib/api.js';
 
 	const account = $derived(app.status?.account_id ?? '');
+
+	async function unlinkMusic() {
+		try {
+			await api.musicUnlink();
+			await app.refreshStatus();
+		} catch (e) {
+			if (e instanceof SignedOut) app.signOut();
+			else toast.error("Couldn't unlink music connection", { description: e instanceof Error ? e.message : String(e) });
+		}
+	}
+
+	async function logOut() {
+		try {
+			const res = await fetch('/logout', { method: 'POST' });
+			if (!res.ok) {
+				const text = (await res.text().catch(() => '')).trim();
+				const detail = text && !/^</.test(text) ? text.slice(0, 200) : `HTTP ${res.status}`;
+				throw new Error(detail);
+			}
+			location.assign('/');
+		} catch (e) {
+			toast.error("Couldn't log out", { description: e instanceof Error ? e.message : String(e) });
+		}
+	}
 </script>
 
 <header class="flex items-center gap-2 px-2 py-2 sm:px-4">
@@ -86,21 +111,11 @@
 			</DropdownMenu.Label>
 			<DropdownMenu.Separator />
 			{#if app.status?.music?.linked}
-				<DropdownMenu.Item
-					onclick={async () => {
-						await api.musicUnlink().catch(() => {});
-						app.refreshStatus();
-					}}
-				>
+				<DropdownMenu.Item onclick={unlinkMusic}>
 					<UnlinkIcon /> Unlink music connection
 				</DropdownMenu.Item>
 			{/if}
-			<DropdownMenu.Item
-				onclick={async () => {
-					await fetch('/logout', { method: 'POST' }).catch(() => {});
-					location.assign('/');
-				}}
-			>
+			<DropdownMenu.Item onclick={logOut}>
 				<LogOutIcon /> Log out
 			</DropdownMenu.Item>
 			<p class="px-2 pb-1.5 text-xs text-muted-foreground">
