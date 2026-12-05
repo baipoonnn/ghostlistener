@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://baipoonnn.github.io/ghostlistener/sitemap-index.xml

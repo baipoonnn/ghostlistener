@@ -1,0 +1,113 @@
+---
+import { Menu } from 'lucide-astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const links = [
+	{ href: '#how-it-works', label: 'How it works' },
+	{ href: '#features', label: 'Features' },
+	{ href: '#install', label: 'Install' }
+];
+---
+
+<header
+	id="site-header"
+	class="sticky top-0 z-40 border-b border-transparent bg-canvas/75 backdrop-blur-md transition-colors duration-200"
+>
+	<div class="mx-auto flex h-16 w-[min(1100px,calc(100%-32px))] items-center justify-between gap-5">
+		<a href="#main" class="inline-flex items-center gap-2.5 text-[1.05rem] font-bold tracking-tight text-white no-underline">
+			<img src={`${base}/favicon.svg`} alt="" width="28" height="28" class="block size-7" />
+			<span>ghostlistener</span>
+		</a>
+
+		<nav aria-label="Primary" class="hidden items-center gap-7 md:flex">
+			{
+				links.map((l) => (
+					<a
+						href={l.href}
+						data-nav-link={l.href.slice(1)}
+						class="relative py-1 text-[0.9375rem] font-medium text-zinc-400 no-underline transition-colors hover:text-white data-[current=true]:text-white"
+					>
+						{l.label}
+					</a>
+				))
+			}
+		</nav>
+
+		<div class="flex items-center gap-2">
+			<a
+				href="https://github.com/baipoonnn/ghostlistener"
+				class="inline-flex min-h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 text-sm font-semibold text-white no-underline transition-colors hover:border-white/25 hover:bg-white/[0.09] pointer-coarse:min-h-11"
+			>
+				<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+					<path
+						d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+					></path>
+				</svg>
+				GitHub
+			</a>
+			<button
+				type="button"
+				popovertarget="mobile-nav"
+				aria-label="Menu"
+				class="grid size-11 place-items-center rounded-full border border-white/15 bg-white/[0.04] text-white transition-colors hover:bg-white/[0.09] md:hidden"
+			>
+				<Menu class="size-5" stroke-width={2} aria-hidden="true" />
+			</button>
+		</div>
+	</div>
+
+	<nav
+		id="mobile-nav"
+		popover
+		aria-label="Primary"
+		class="fixed inset-x-4 top-[4.5rem] m-0 w-auto rounded-2xl border border-white/10 bg-raised p-2 text-white shadow-[0_24px_64px_-24px_rgba(0,0,0,0.9)]"
+	>
+		{links.map((l) => <a href={l.href} class="flex min-h-12 items-center rounded-xl px-4 font-semibold text-white no-underline hover:bg-white/[0.06]">{l.label}</a>)}
+	</nav>
+</header>
+
+<script>
+	const header = document.getElementById('site-header');
+	const syncHeader = () => {
+		if (!header) return;
+		const scrolled = window.scrollY > 12;
+		header.classList.toggle('border-white/10', scrolled);
+		header.classList.toggle('border-transparent', !scrolled);
+		header.classList.toggle('bg-canvas/90', scrolled);
+	};
+	window.addEventListener('scroll', syncHeader, { passive: true });
+	syncHeader();
+
+	// A link inside the menu jumps within the page, so the menu has to close itself.
+	const mobileNav = document.getElementById('mobile-nav');
+	mobileNav?.addEventListener('click', (e) => {
+		if ((e.target as HTMLElement).closest('a')) mobileNav.hidePopover();
+	});
+
+	// Highlight the current section in the desktop nav as the reader scrolls.
+	const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));
+	const sections = navLinks
+		.map((a) => ({ id: a.dataset.navLink!, el: document.getElementById(a.dataset.navLink!) }))
+		.filter((s): s is { id: string; el: HTMLElement } => Boolean(s.el));
+
+	if (sections.length && 'IntersectionObserver' in window) {
+		const visible = new Set<string>();
+		const observer = new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) {
+					if (entry.isIntersecting) visible.add(entry.target.id);
+					else visible.delete(entry.target.id);
+				}
+				const current = sections.find((s) => visible.has(s.id))?.id ?? '';
+				for (const link of navLinks) {
+					const active = link.dataset.navLink === current;
+					link.dataset.current = String(active);
+					if (active) link.setAttribute('aria-current', 'location');
+					else link.removeAttribute('aria-current');
+				}
+			},
+			{ rootMargin: '-35% 0px -55% 0px' }
+		);
+		for (const s of sections) observer.observe(s.el);
+	}
+</script>

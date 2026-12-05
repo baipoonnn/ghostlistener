@@ -1,0 +1,145 @@
+---
+import '../styles/global.css';
+
+interface Props {
+	title?: string;
+	description?: string;
+}
+
+const {
+	title = 'ghostlistener: Self-hosted silent Spotify player for Linux',
+	description = 'Keeps Spotify playing on a silent player on your Linux server while you are away. Pauses when another device plays. Runs in Docker or Podman on Linux x86_64 and arm64.'
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const canonicalUrl = 'https://baipoonnn.github.io/ghostlistener/';
+const ogImage = `${canonicalUrl}images/screenshot.png`;
+const ogImageAlt = 'The ghostlistener dashboard with made-up music: listening hours split between ghost and you.';
+
+const jsonLd = {
+	'@context': 'https://schema.org',
+	'@type': 'SoftwareApplication',
+	name: 'ghostlistener',
+	applicationCategory: 'MultimediaApplication',
+	operatingSystem: 'Linux (x86_64, arm64)',
+	license: 'https://www.gnu.org/licenses/gpl-3.0.html',
+	url: canonicalUrl,
+	sameAs: 'https://github.com/baipoonnn/ghostlistener',
+	image: ogImage,
+	description,
+	offers: {
+		'@type': 'Offer',
+		price: '0',
+		priceCurrency: 'USD'
+	}
+};
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonicalUrl} />
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="ghostlistener" />
+		<meta property="og:title" content="ghostlistener: Self-hosted silent Spotify player for Linux" />
+		<meta
+			property="og:description"
+			content="Keeps Spotify playing on a silent player on your Linux server while you are away, and pauses as soon as you press play."
+		/>
+		<meta property="og:url" content={canonicalUrl} />
+		<meta property="og:image" content={ogImage} />
+		<meta property="og:image:width" content="1600" />
+		<meta property="og:image:height" content="960" />
+		<meta property="og:image:alt" content={ogImageAlt} />
+
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content="ghostlistener: Self-hosted silent Spotify player for Linux" />
+		<meta
+			name="twitter:description"
+			content="Self-hosted silent Spotify player powered by Spotify Soloist for Linux x86_64 and arm64."
+		/>
+		<meta name="twitter:image" content={ogImage} />
+		<meta name="twitter:image:alt" content={ogImageAlt} />
+
+		<link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+		<script is:inline>
+			if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				document.documentElement.classList.add('motion-ready');
+				// Sections start hidden for the reveal. If the motion script never runs, show them anyway.
+				setTimeout(function () {
+					if (!window.__motionLoaded) document.documentElement.classList.remove('motion-ready');
+				}, 2500);
+			}
+		</script>
+	</head>
+	<body>
+		<div
+			id="scroll-progress"
+			aria-hidden="true"
+			class="pointer-events-none fixed top-0 right-0 left-0 z-50 h-0.5 origin-left scale-x-0 bg-accent"
+		>
+		</div>
+		<div class="ambient-field pointer-events-none fixed inset-0 -z-10" aria-hidden="true"></div>
+		<a
+			href="#main"
+			class="fixed -top-24 left-4 z-50 rounded-full bg-accent px-4 py-2.5 text-sm font-bold text-ink no-underline focus:top-3"
+		>
+			Skip to content
+		</a>
+		<slot />
+
+		<script>
+			import { animate, inView, scroll, stagger } from 'motion';
+
+			(window as Window & { __motionLoaded?: boolean }).__motionLoaded = true;
+			const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			const bar = document.getElementById('scroll-progress');
+
+			if (!reducedMotion && bar) {
+				scroll(animate(bar, { scaleX: [0, 1] }));
+			}
+
+			// One consistent reveal engine for every section, with zero pre-paint flash
+			const revealGroups = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal-group]'));
+			if (!reducedMotion) {
+				for (const group of revealGroups) {
+					inView(
+						group,
+						() => {
+							const children = group.querySelectorAll<HTMLElement>('[data-reveal]');
+							if (children.length) {
+								animate(
+									children,
+									{ opacity: 1, y: 0 },
+									{
+										delay: stagger(0.075),
+										duration: 0.62,
+										ease: [0.16, 1, 0.3, 1]
+									}
+								);
+							}
+						},
+						{ amount: 0.14 }
+					);
+				}
+
+				const singles = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]:not([data-reveal-group] [data-reveal])'));
+				for (const el of singles) {
+					inView(
+						el,
+						() => {
+							animate(el, { opacity: 1, y: 0 }, { duration: 0.65, ease: [0.16, 1, 0.3, 1] });
+						},
+						{ amount: 0.15 }
+					);
+				}
+			}
+		</script>
+	</body>
+</html>

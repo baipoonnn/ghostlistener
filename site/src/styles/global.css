@@ -1,0 +1,247 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/figtree';
+
+@theme {
+	--font-sans: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
+	--font-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas, monospace;
+
+	--color-ink: #08060d;
+	--color-canvas: #070709;
+	--color-surface: #111116;
+	--color-raised: #18181f;
+	--color-accent: #a970ff;
+	--color-accent-bright: #c9a7ff;
+	--color-danger: #f15e6c;
+}
+
+@layer base {
+	:root {
+		color-scheme: dark;
+	}
+
+	html {
+		scroll-behavior: smooth;
+		scrollbar-width: thin;
+		scrollbar-color: #3f3f4a #070709;
+	}
+
+	body {
+		@apply bg-canvas text-white font-sans antialiased overflow-x-clip;
+	}
+
+	::selection {
+		background: #a970ff;
+		color: var(--color-ink);
+	}
+
+	:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
+	}
+
+	h1,
+	h2,
+	h3 {
+		text-wrap: balance;
+		letter-spacing: -0.03em;
+	}
+
+	p {
+		text-wrap: pretty;
+	}
+
+	a,
+	button,
+	summary {
+		cursor: pointer;
+	}
+}
+
+/* Top atmospheric light wash matching the dashboard's purple accent */
+.ambient-field {
+	background:
+		radial-gradient(ellipse 75% 42% at 50% -6%, rgba(169, 112, 255, 0.24), transparent 68%),
+		radial-gradient(ellipse 38% 26% at 86% 18%, rgba(124, 92, 255, 0.09), transparent 70%);
+}
+
+/* Subtle noise breaks up 8-bit gradient banding on dark monitors */
+.ambient-field::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	opacity: 0.03;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Subtle cursor spotlight across dark bento cards on fine pointers */
+.bento-tile {
+	transition: border-color 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.bento-tile:hover {
+		border-color: rgba(255, 255, 255, 0.18);
+	}
+
+	.bento-tile::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 280ms ease;
+		background: radial-gradient(
+			320px circle at var(--mx, 50%) var(--my, 0%),
+			rgba(169, 112, 255, 0.12),
+			transparent 65%
+		);
+	}
+
+	.bento-tile:hover::after {
+		opacity: 1;
+	}
+}
+
+/* Dashboard screenshot specular bezel */
+.stage-bezel {
+	background: linear-gradient(
+		180deg,
+		rgba(201, 167, 255, 0.36) 0%,
+		rgba(255, 255, 255, 0.1) 28%,
+		rgba(255, 255, 255, 0.05) 100%
+	);
+	box-shadow:
+		0 44px 120px -24px rgba(0, 0, 0, 0.92),
+		0 0 96px -36px rgba(169, 112, 255, 0.34);
+}
+
+.stage-bezel::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: 16%;
+	right: 16%;
+	height: 1px;
+	background: linear-gradient(90deg, transparent, rgba(201, 167, 255, 0.92), transparent);
+	pointer-events: none;
+}
+
+/* Pre-reveal state set synchronously before first paint when JS + motion are active.
+   Prevents flash-before-animate bugs while keeping full visibility without JS. */
+html.motion-ready [data-reveal] {
+	opacity: 0;
+	transform: translateY(18px);
+}
+
+/* The hero enters with CSS alone, so the first screen never waits on JavaScript. */
+@media (prefers-reduced-motion: no-preference) {
+	[data-hero-reveal] {
+		animation: hero-in 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+		animation-delay: calc(var(--i, 0) * 80ms);
+	}
+}
+
+@keyframes hero-in {
+	from {
+		opacity: 0;
+		transform: translateY(18px);
+	}
+}
+
+/* Handoff device states driven by data-mode so CSS transitions never jump */
+.device-card {
+	border-color: rgba(255, 255, 255, 0.09);
+	border-style: dashed;
+	background: #111116;
+	transition:
+		border-color 340ms cubic-bezier(0.16, 1, 0.3, 1),
+		background 340ms cubic-bezier(0.16, 1, 0.3, 1),
+		box-shadow 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.device-card[data-active='neutral'] {
+	border-style: solid;
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+.device-card[data-active='user'] {
+	border-style: solid;
+	border-color: rgba(255, 255, 255, 0.28);
+	background: #18181f;
+	box-shadow: 0 20px 52px -26px rgba(0, 0, 0, 0.9);
+}
+
+.device-card[data-active='ghost'] {
+	border-style: solid;
+	border-color: rgba(169, 112, 255, 0.55);
+	background: linear-gradient(180deg, rgba(169, 112, 255, 0.15) 0%, #111116 100%);
+	box-shadow: 0 24px 64px -24px rgba(169, 112, 255, 0.45);
+}
+
+/* Equalizer bars for active playback state */
+.eq-bars {
+	display: inline-flex;
+	align-items: flex-end;
+	gap: 2px;
+	height: 12px;
+}
+
+.eq-bars i {
+	display: block;
+	width: 2.5px;
+	height: 100%;
+	border-radius: 2px;
+	background: currentColor;
+	transform-origin: bottom;
+	transform: scaleY(0.26);
+	transition: transform 200ms ease;
+}
+
+.is-animating .eq-bars i {
+	animation: eq-level 860ms cubic-bezier(0.16, 1, 0.3, 1) infinite alternate;
+}
+
+.is-animating .eq-bars i:nth-child(2) {
+	animation-delay: -260ms;
+	animation-duration: 700ms;
+}
+
+.is-animating .eq-bars i:nth-child(3) {
+	animation-delay: -520ms;
+	animation-duration: 1040ms;
+}
+
+@keyframes eq-level {
+	0% {
+		transform: scaleY(0.24);
+	}
+	100% {
+		transform: scaleY(1);
+	}
+}
+
+/* Override Shiki background so it blends cleanly into the code shell */
+.shiki-wrap pre.astro-code {
+	margin: 0;
+	padding: 1.25rem 1.35rem;
+	background-color: transparent !important;
+	font-size: 0.84rem;
+	line-height: 1.7;
+	overflow-x: auto;
+	tab-size: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+	html.motion-ready [data-reveal],
+	html.motion-ready [data-hero-reveal] {
+		opacity: 1;
+		transform: none;
+	}
+	.is-animating .eq-bars i {
+		animation: none;
+		transform: scaleY(0.65);
+	}
+}
