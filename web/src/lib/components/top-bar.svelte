@@ -15,9 +15,7 @@
 
 	const account = $derived(app.status?.account_id ?? '');
 	// The server only sends GitHub release links; check again before rendering one.
-	const update = $derived(
-		app.status?.update?.url.startsWith('https://github.com/') ? app.status.update : undefined
-	);
+	const update = $derived(app.status?.update?.url.startsWith('https://github.com/') ? app.status.update : undefined);
 	const version = $derived(app.status?.version ?? '');
 	const versionUrl = $derived(
 		app.status?.version_url?.startsWith('https://github.com/') ? app.status.version_url : undefined
@@ -121,7 +119,9 @@
 					aria-label="Account"
 					data-tour="account"
 				>
-					<span class="grid size-8 place-items-center rounded-full bg-primary-text text-sm font-bold text-black uppercase">
+					<span
+						class="grid size-8 place-items-center rounded-full bg-primary-text text-sm font-bold text-black uppercase"
+					>
 						{account.slice(0, 1) || '?'}
 					</span>
 				</button>
@@ -152,7 +152,13 @@
 				{#if versionUrl}
 					<DropdownMenu.Item>
 						{#snippet child({ props })}
-							<a {...props} href={versionUrl} target="_blank" rel="noopener noreferrer" class="{props.class} text-muted-foreground">
+							<a
+								{...props}
+								href={versionUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+								class="{props.class} text-muted-foreground"
+							>
 								<TagIcon /> ghostlistener {version}
 								<span class="sr-only">release notes (opens in a new tab)</span>
 							</a>

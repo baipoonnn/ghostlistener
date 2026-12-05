@@ -53,12 +53,22 @@
 		<Skeleton class="h-64 w-full rounded-lg" />
 	{:else}
 		<PageHeader
-			item={{ ...data.head, detail: [data.head.detail, data.head.tracks ? pluralize(data.head.tracks, 'song') : ''].filter(Boolean).join(' · ') }}
+			item={{
+				...data.head,
+				detail: [data.head.detail, data.head.tracks ? pluralize(data.head.tracks, 'song') : '']
+					.filter(Boolean)
+					.join(' · ')
+			}}
 			{label}
 		/>
 		<section aria-label="Songs">
 			<ul class="flex flex-col">
-				{#each data.tracks as t, i (t.uri + i)}<SongRow {t} index={i + 1} album={kind === 'playlist'} cover={kind === 'playlist'} />{/each}
+				{#each data.tracks as t, i (t.uri + i)}<SongRow
+						{t}
+						index={i + 1}
+						album={kind === 'playlist'}
+						cover={kind === 'playlist'}
+					/>{/each}
 			</ul>
 		</section>
 	{/if}

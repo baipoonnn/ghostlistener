@@ -20,9 +20,7 @@
 	});
 
 	const stats = $derived(app.stats);
-	const period = $derived(
-		app.range === 7 ? 'Last 7 days' : app.range === 30 ? 'Last 30 days' : 'This year'
-	);
+	const period = $derived(app.range === 7 ? 'Last 7 days' : app.range === 30 ? 'Last 30 days' : 'This year');
 
 	const RANGES = [
 		{ days: 7, label: '7 days' },
@@ -124,7 +122,9 @@
 					{formatNumber(t.plays)}
 					{#if t.afk_plays}
 						<span class="flex items-center gap-1 text-xs text-primary-text">
-							<GhostIcon class="size-3.5" aria-hidden="true" />{formatNumber(t.afk_plays)}<span class="sr-only">by ghost</span>
+							<GhostIcon class="size-3.5" aria-hidden="true" />{formatNumber(t.afk_plays)}<span class="sr-only">
+								by ghost
+							</span>
 						</span>
 					{/if}
 				</span>
@@ -137,7 +137,10 @@
 {/snippet}
 
 {#if app.statsError && stats}
-	<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/15 px-4 py-3 text-sm" role="alert">
+	<div
+		class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/15 px-4 py-3 text-sm"
+		role="alert"
+	>
 		<p class="text-foreground">Couldn't load your stats. {app.statsError}</p>
 		<Button variant="secondary" size="sm" class="rounded-full" onclick={() => app.loadStats()}>Try again</Button>
 	</div>
@@ -171,7 +174,9 @@
 			{#each [{ k: 'Plays', v: formatNumber(stats.streams), accent: false }, { k: 'By ghost', v: listenedNarrow(stats.afk_ms), accent: true }, { k: 'By you', v: listenedNarrow(stats.user_ms), accent: false }, { k: 'Day streak', v: pluralize(stats.current_streak_days, 'day'), accent: false }] as tile (tile.k)}
 				<div class="flex flex-col gap-1 rounded-lg bg-white/7 p-4">
 					<dt class="text-sm text-muted-foreground">{tile.k}</dt>
-					<dd class="text-2xl font-bold tracking-tight tabular-nums {tile.accent ? 'text-primary-text' : ''}">{tile.v}</dd>
+					<dd class="text-2xl font-bold tracking-tight tabular-nums {tile.accent ? 'text-primary-text' : ''}">
+						{tile.v}
+					</dd>
 				</div>
 			{/each}
 		</dl>
@@ -252,8 +257,10 @@
 							<button
 								type="button"
 								class="truncate text-left font-medium after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-foreground"
-								onclick={() => app.open('artist', a.uri!)}>{a.name}</button
+								onclick={() => app.open('artist', a.uri!)}
 							>
+								{a.name}
+							</button>
 						{:else}
 							<span class="truncate font-medium">{a.name}</span>
 						{/if}
@@ -269,12 +276,18 @@
 			{@render heading('recent-title', 'Recently played', 'recent', stats.recent.length > 5)}
 			<ul class="flex flex-col">
 				{#each more.recent ? stats.recent : stats.recent.slice(0, 5) as r, i (r.started_at + i)}
-					<li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-md px-4 py-2 hover:bg-white/10 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_7rem]">
+					<li
+						class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-md px-4 py-2 hover:bg-white/10 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_7rem]"
+					>
 						<span class="flex min-w-0 flex-col">
 							<span class="truncate">{r.name}</span>
 							<span class="truncate text-sm text-muted-foreground">{r.artists}</span>
 						</span>
-						<span class="hidden min-w-0 items-center gap-1.5 text-sm sm:flex {r.afk ? 'text-primary-text' : 'text-muted-foreground'}">
+						<span
+							class="hidden min-w-0 items-center gap-1.5 text-sm sm:flex {r.afk
+								? 'text-primary-text'
+								: 'text-muted-foreground'}"
+						>
 							{#if r.afk}<GhostIcon class="size-4 shrink-0" />{:else}<SpeakerIcon class="size-4 shrink-0" />{/if}
 							<span class="truncate">{r.device}</span>
 						</span>

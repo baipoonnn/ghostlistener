@@ -201,7 +201,9 @@ function httpFallbackError(status: number, statusText: string): string {
 		case 504:
 			return `Your reverse proxy couldn't reach ghostlistener (HTTP ${status}). Check that the ghostlistener container is running and listening on the port your proxy forwards to.`;
 		default:
-			return statusText ? `Server error (${status} ${statusText}). Try again in a moment.` : `Server error (HTTP ${status}). Try again in a moment.`;
+			return statusText
+				? `Server error (${status} ${statusText}). Try again in a moment.`
+				: `Server error (HTTP ${status}). Try again in a moment.`;
 	}
 }
 
@@ -249,7 +251,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 		throw new Error(jsonErr || textErr || httpFallbackError(res.status, res.statusText));
 	}
 	if (!parsed || body === null) {
-		throw new Error(`Received an unexpected response from the server (HTTP ${res.status}). Reload the page and try again.`);
+		throw new Error(
+			`Received an unexpected response from the server (HTTP ${res.status}). Reload the page and try again.`
+		);
 	}
 	return body as T;
 }
@@ -257,16 +261,13 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const api = {
 	status: () => call<Status>('/api/status'),
 	settings: () => call<Settings>('/api/settings'),
-	saveSettings: (s: Settings) =>
-		call<Settings>('/api/settings', { method: 'PUT', body: JSON.stringify(s) }),
+	saveSettings: (s: Settings) => call<Settings>('/api/settings', { method: 'PUT', body: JSON.stringify(s) }),
 	playlists: () => call<Playlist[]>('/api/playlists'),
 	stats: (days: number, signal?: AbortSignal) => call<Stats>(`/api/stats?days=${days}`, { signal }),
 	search: (q: string, signal?: AbortSignal) =>
 		call<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`, { signal }),
-	artist: (id: string, signal?: AbortSignal) =>
-		call<ArtistPage>(`/api/artists/${encodeURIComponent(id)}`, { signal }),
-	album: (id: string, signal?: AbortSignal) =>
-		call<AlbumPage>(`/api/albums/${encodeURIComponent(id)}`, { signal }),
+	artist: (id: string, signal?: AbortSignal) => call<ArtistPage>(`/api/artists/${encodeURIComponent(id)}`, { signal }),
+	album: (id: string, signal?: AbortSignal) => call<AlbumPage>(`/api/albums/${encodeURIComponent(id)}`, { signal }),
 	playlist: (id: string, signal?: AbortSignal) =>
 		call<PlaylistPage>(`/api/playlists/${encodeURIComponent(id)}`, { signal }),
 	musicPair: () => call<MusicStatus>('/api/music/pair', { method: 'POST' }),

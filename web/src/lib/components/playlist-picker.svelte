@@ -16,7 +16,9 @@
 	<Command.Input placeholder="What should ghost play?" />
 	<Command.List class="max-h-[60vh]">
 		{#if app.playlists === null}
-			<Command.Loading>{app.playlistsError ? `Couldn't load playlists: ${app.playlistsError}` : 'Loading playlists…'}</Command.Loading>
+			<Command.Loading>
+				{app.playlistsError ? `Couldn't load playlists: ${app.playlistsError}` : 'Loading playlists…'}
+			</Command.Loading>
 		{:else}
 			<Command.Empty>No playlist with that name.</Command.Empty>
 			<Command.Group heading="Your playlists">

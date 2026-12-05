@@ -19,9 +19,7 @@
 	const turn = $derived(app.playingUri !== null ? app.status?.turn : undefined);
 	const nowQueued = $derived(turn?.queued ? app.queue.find((s) => s.uri === turn.uri) : undefined);
 	const upNext = $derived(app.queue.filter((s) => s !== nowQueued));
-	const poolSongs = $derived(
-		app.pool.reduce((n, s) => n + (kindOf(s.uri) === 'track' ? 1 : (s.tracks ?? 0)), 0)
-	);
+	const poolSongs = $derived(app.pool.reduce((n, s) => n + (kindOf(s.uri) === 'track' ? 1 : (s.tracks ?? 0)), 0));
 	const mode = $derived(app.pooled ? 'pool' : 'classic');
 
 	function subtitle(src: Source) {
@@ -61,8 +59,10 @@
 			<button
 				type="button"
 				class="target shrink-0 text-sm font-bold text-muted-foreground hover:text-foreground hover:underline"
-				onclick={() => app.clearQueue()}>{clear}</button
+				onclick={() => app.clearQueue()}
 			>
+				{clear}
+			</button>
 		{/if}
 	</div>
 {/snippet}
@@ -97,9 +97,7 @@
 						{@const playing = !!turn?.pool && turn.uri === src.uri}
 						<li class="group flex items-center gap-1 rounded-md p-1.5 hover:bg-white/10">
 							{@render row(src, playing ? 'Playing a song from this' : subtitle(src), playing)}
-							<span
-								class="flex shrink-0 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
-							>
+							<span class="flex shrink-0 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
 								{@render iconButton(`Remove ${src.name} from the pool`, () => app.dequeue(src.uri), XIcon)}
 							</span>
 						</li>
@@ -107,21 +105,17 @@
 				</ul>
 			{:else}
 				<div class="flex items-center rounded-md p-1.5">
-					{@render row(
-						{ uri: '', name: 'Liked Songs' },
-						'Empty pool, so ghost mixes your Liked Songs',
-						!!turn?.pool
-					)}
+					{@render row({ uri: '', name: 'Liked Songs' }, 'Empty pool, so ghost mixes your Liked Songs', !!turn?.pool)}
 				</div>
 			{/if}
 		</div>
 		<p class="text-sm text-muted-foreground">
 			{#if app.opensPlaylists}
-				Tap or + a playlist, album, artist or song to add it. Ghost shuffles every song in the pool as one list
-				and plays each once before any repeats. An artist adds their top songs.
+				Tap or + a playlist, album, artist or song to add it. Ghost shuffles every song in the pool as one list and
+				plays each once before any repeats. An artist adds their top songs.
 			{:else}
-				Tap or + a playlist, album, artist or song to add it. Each song comes from a source picked at random, so
-				bigger playlists come up more often. Link the music connection to shuffle every song as one list.
+				Tap or + a playlist, album, artist or song to add it. Each song comes from a source picked at random, so bigger
+				playlists come up more often. Link the music connection to shuffle every song as one list.
 			{/if}
 		</p>
 	{:else}
@@ -132,8 +126,7 @@
 					? 'bg-foreground text-background'
 					: 'text-muted-foreground hover:text-foreground'}"
 				aria-pressed={settings.shuffle}
-				onclick={() =>
-					app.save({ shuffle: !settings.shuffle }, settings.shuffle ? 'Shuffle off' : 'Shuffle on')}
+				onclick={() => app.save({ shuffle: !settings.shuffle }, settings.shuffle ? 'Shuffle off' : 'Shuffle on')}
 			>
 				<ShuffleIcon class="size-4" />
 				Shuffle {settings.shuffle ? 'on' : 'off'}
@@ -168,7 +161,12 @@
 								class="flex shrink-0 items-center md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
 							>
 								{#if upNext.length > 1}
-									{@render iconButton(`Move ${src.name} up`, () => app.move(src.uri, -1), ChevronUpIcon, upNextIdx === 0)}
+									{@render iconButton(
+										`Move ${src.name} up`,
+										() => app.move(src.uri, -1),
+										ChevronUpIcon,
+										upNextIdx === 0
+									)}
 									{@render iconButton(
 										`Move ${src.name} down`,
 										() => app.move(src.uri, 1),
@@ -196,8 +194,6 @@
 				</div>
 			</div>
 		{/if}
-		<p class="text-sm text-muted-foreground">
-			Tap a playlist, album or artist to play from it. The queue stays.
-		</p>
+		<p class="text-sm text-muted-foreground">Tap a playlist, album or artist to play from it. The queue stays.</p>
 	{/if}
 </section>

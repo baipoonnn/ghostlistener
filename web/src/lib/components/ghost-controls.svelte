@@ -82,7 +82,11 @@
 	{:else}
 		<div class="flex flex-col gap-1">
 			{#if status.mode === 'player_down'}
-				<p class="flex items-center gap-1.5 text-sm font-bold {status.soloist.connected ? 'text-primary-text' : 'text-destructive'}">
+				<p
+					class="flex items-center gap-1.5 text-sm font-bold {status.soloist.connected
+						? 'text-primary-text'
+						: 'text-destructive'}"
+				>
 					{#if status.soloist.connected}
 						<CirclePlayIcon class="size-4" /> One step left before ghost can play
 					{:else}
@@ -119,7 +123,10 @@
 					<ul class="flex list-disc flex-col gap-1.5 pl-5 text-muted-foreground">
 						<li>Use the same Wi-Fi as the server. Guest networks usually hide other devices.</li>
 						<li>The soloist container needs host networking (<code>network_mode: host</code>).</li>
-						<li>Docker Desktop on Windows or macOS keeps the player off your network, so phones never see it. Run it on Linux.</li>
+						<li>
+							Docker Desktop on Windows or macOS keeps the player off your network, so phones never see it. Run it on
+							Linux.
+						</li>
 						<li>A firewall on the server can block discovery. Allow mDNS (UDP port 5353).</li>
 					</ul>
 				</div>
@@ -128,27 +135,24 @@
 			<div class="flex flex-col gap-2.5 rounded-lg bg-elevated p-4 text-sm">
 				<h3 class="font-bold">If it stays offline, check your setup</h3>
 				<ol class="flex flex-col gap-2.5 text-muted-foreground">
-					{#each [
-						'Check that the soloist container is running. Its log says what went wrong: docker compose logs soloist',
-						'SOLOIST_API_KEY must be set on the soloist service.',
-						'Run both containers with host networking, or set SOLOIST_WS to the address of the Soloist WebSocket.',
-						'The host must be Linux x86_64, since Spotify only publishes Soloist for x86_64.'
-					] as step, i (i)}
+					{#each ['Check that the soloist container is running. Its log says what went wrong: docker compose logs soloist', 'SOLOIST_API_KEY must be set on the soloist service.', 'Run both containers with host networking, or set SOLOIST_WS to the address of the Soloist WebSocket.', 'The host must be Linux x86_64, since Spotify only publishes Soloist for x86_64.'] as step, i (i)}
 						<li class="flex gap-3">
-							<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight text-foreground font-bold">{i + 1}</span>
+							<span class="grid size-6 shrink-0 place-items-center rounded-full bg-highlight text-foreground font-bold">
+								{i + 1}
+							</span>
 							<span>{step}</span>
 						</li>
 					{/each}
 				</ol>
 			</div>
 		{:else if status.mode === 'not_linked'}
-			<Button size="pill" class="self-start" href="/login" data-sveltekit-reload>
-				Continue with Spotify
-			</Button>
+			<Button size="pill" class="self-start" href="/login" data-sveltekit-reload>Continue with Spotify</Button>
 		{:else if settings}
 			<div class="flex items-center justify-between gap-4 rounded-lg bg-black/30 p-4" data-tour="switch">
 				<div class="flex min-w-0 flex-col">
-					<label for="{uid}-ghost-enabled" class="target flex items-center font-bold">Ghost {settings.enabled ? 'on' : 'off'}</label>
+					<label for="{uid}-ghost-enabled" class="target flex items-center font-bold">
+						Ghost {settings.enabled ? 'on' : 'off'}
+					</label>
 					<span class="text-sm text-muted-foreground">
 						Plays after {settings.grace_minutes} min of quiet
 					</span>
@@ -181,9 +185,7 @@
 						<ToggleGroup.Item value={String(m)}>{m} min</ToggleGroup.Item>
 					{/each}
 				</ToggleGroup.Root>
-				<p class="text-sm text-muted-foreground">
-					How long your devices stay quiet before ghost starts.
-				</p>
+				<p class="text-sm text-muted-foreground">How long your devices stay quiet before ghost starts.</p>
 			</div>
 		{:else if app.settingsError}
 			<div class="flex flex-col items-start gap-2">

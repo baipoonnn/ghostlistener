@@ -17,7 +17,9 @@
 	const opens = $derived(kind === 'artist' || kind === 'album' || (kind === 'playlist' && app.opensPlaylists));
 </script>
 
-<li class="group relative flex flex-col gap-2 rounded-md p-3 transition-colors hover:bg-white/10 has-[button:focus-visible]:bg-white/10">
+<li
+	class="group relative flex flex-col gap-2 rounded-md p-3 transition-colors hover:bg-white/10 has-[button:focus-visible]:bg-white/10"
+>
 	<button
 		type="button"
 		class="absolute inset-0 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-foreground"
@@ -38,7 +40,9 @@
 			<QueueIcon {queued} />
 		</button>
 		{#if playing}
-			<span class="absolute right-2 bottom-2 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/40">
+			<span
+				class="absolute right-2 bottom-2 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-black/40"
+			>
 				<Volume2Icon class="size-5" aria-label="Ghost is playing this" />
 			</span>
 		{:else}

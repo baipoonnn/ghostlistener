@@ -9,8 +9,7 @@ export default defineConfig({
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
-				runes: ({ filename }) =>
-					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 			},
 			// SPA: Go serves index.html for every page route.
 			adapter: adapter({ fallback: 'index.html' })
@@ -18,8 +17,6 @@ export default defineConfig({
 	],
 	// In development, send API and sign-in calls to the Go server.
 	server: {
-		proxy: Object.fromEntries(
-			['/api', '/login', '/callback', '/logout'].map((p) => [p, 'http://127.0.0.1:4467'])
-		)
+		proxy: Object.fromEntries(['/api', '/login', '/callback', '/logout'].map((p) => [p, 'http://127.0.0.1:4467']))
 	}
 });
