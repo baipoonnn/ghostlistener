@@ -1,7 +1,8 @@
 name: release
 
-# Pushing a tag like v1.2.3 publishes both images as :1.2.3 and :latest, then
-# creates the GitHub release. `docker compose pull` or Podman auto-update
+# Pushing a tag like v1.2.3 runs the checks, publishes both images as :1.2.3,
+# :1.2 and :latest, then creates the GitHub release. A pre-release tag such as
+# v1.3.0-rc1 gets only its own image tag and a GitHub pre-release. `docker compose pull` or Podman auto-update
 # picks up :latest from there.
 on:
   push:
@@ -11,7 +12,11 @@ permissions:
   contents: read
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   images:
+    needs: ci
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -40,7 +45,7 @@ jobs:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
           tags: |
             type=semver,pattern={{version}}
-            type=raw,value=latest
+            type=semver,pattern={{major}}.{{minor}}
       - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
@@ -64,4 +69,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --verify-tag --generate-notes --title "$TAG"
+        run: |
+          pre=
+          case "$TAG" in *-*) pre=--prerelease ;; esac
+          gh release create "$TAG" --verify-tag --generate-notes --title "$TAG" $pre
