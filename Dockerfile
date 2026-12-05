@@ -6,7 +6,7 @@ RUN npm ci
 COPY web/ ./
 RUN npm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.26.11-alpine AS go
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS go
 ARG TARGETOS TARGETARCH
 # Set by the release workflow to the tag, such as v1.2.3. "dev" turns off the
 # dashboard's new-version check.
