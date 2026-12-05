@@ -1,5 +1,5 @@
 ---
-import { Check, Shuffle, VolumeX, X } from 'lucide-astro';
+import { Check, Pause, Play, Shuffle, VolumeX, X } from 'lucide-astro';
 
 // Made-up week for the stats tile: day label, hours you played, hours ghost played.
 const week = [
@@ -34,22 +34,39 @@ const stage = 'mt-auto px-6 pb-6 sm:px-8 sm:pb-8';
 		</div>
 
 		<div id="bento-grid" class="mt-12 grid grid-cols-1 gap-4 md:grid-cols-6">
-			<!-- Pauses when you play -->
-			<article class={`${tile} md:col-span-4`} data-reveal>
+			<!-- Pauses when you play, takes over when you stop. The phone's button drives it. -->
+			<article id="handoff-tile" data-state="you" class={`${tile} md:col-span-4`} data-reveal>
 				<div class="p-6 sm:p-8">
-					<h3 class={title}>Pauses the second you press play</h3>
-					<p class={body}>Phone, laptop, speaker. Start a song anywhere and ghost stops.</p>
+					<h3 class={title}>You play, it pauses. You stop, it's back.</h3>
+					<p class={body}>
+						Start a song on your phone, laptop or speaker and ghost stops. Stop, and it takes over again after your
+						grace period. Try it.
+					</p>
 				</div>
-				<div class={`${stage} flex flex-col gap-2.5`} aria-hidden="true">
-					<div class="is-animating flex items-center justify-between rounded-xl bg-raised px-4 py-3.5">
-						<span class="font-semibold text-white">Your phone</span>
+				<div class={`${stage} flex flex-col gap-2.5`}>
+					<div data-row="you" class="is-animating handoff-row flex items-center justify-between gap-3 rounded-xl bg-raised">
+						<span class="flex items-center gap-3">
+							<button
+								id="you-toggle"
+								type="button"
+								aria-pressed="true"
+								aria-label="Pause your phone"
+								class="grid size-10 shrink-0 place-items-center rounded-full bg-white text-ink transition-transform duration-150 hover:scale-105 active:scale-95"
+							>
+								<Pause data-icon="pause" class="size-4" fill="currentColor" stroke-width={0} aria-hidden="true" />
+								<Play data-icon="play" class="hidden size-4 translate-x-px" fill="currentColor" stroke-width={0} aria-hidden="true" />
+							</button>
+							<span class="font-semibold text-white">Your phone</span>
+						</span>
 						<span class="inline-flex items-center gap-2 text-sm font-semibold text-white">
-							<span class="eq-bars"><i></i><i></i><i></i></span>Playing
+							<span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span><span data-label>Playing</span>
 						</span>
 					</div>
-					<div class="flex items-center justify-between rounded-xl border border-dashed border-white/15 px-4 py-3.5">
-						<span class="font-semibold text-zinc-400">ghostlistener</span>
-						<span class="text-sm font-semibold text-zinc-400">Paused</span>
+					<div data-row="ghost" class="handoff-row flex items-center justify-between gap-3 rounded-xl border border-dashed border-white/15">
+						<span data-name class="font-semibold text-zinc-400">ghostlistener</span>
+						<span aria-live="polite" class="inline-flex items-center gap-2 text-sm font-semibold text-zinc-400">
+							<span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span><span data-label>Paused</span>
+						</span>
 					</div>
 				</div>
 			</article>
@@ -224,6 +241,39 @@ const stage = 'mt-auto px-6 pb-6 sm:px-8 sm:pb-8';
 			card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
 			card.style.setProperty('--my', `${e.clientY - rect.top}px`);
 		});
+	}
+
+	// Handoff tile: pause the phone and ghost counts down its grace period, then plays.
+	// Press play again and ghost stops at once.
+	const handoff = document.getElementById('handoff-tile');
+	const youToggle = document.getElementById('you-toggle');
+	if (handoff && youToggle) {
+		const row = (who: string) => handoff.querySelector<HTMLElement>(`[data-row="${who}"]`)!;
+		const you = row('you');
+		const ghost = row('ghost');
+		const label = (el: HTMLElement, text: string) => (el.querySelector<HTMLElement>('[data-label]')!.textContent = text);
+		// Stopped bars read as "···", the same paused mark the demo above uses.
+		const bars = (el: HTMLElement, on: boolean) => el.classList.toggle('is-animating', on);
+		let timer = 0;
+		const set = (state: 'you' | 'grace' | 'ghost', count = 3) => {
+			window.clearTimeout(timer);
+			handoff.dataset.state = state;
+			const playing = state === 'you';
+			youToggle.setAttribute('aria-pressed', String(playing));
+			youToggle.setAttribute('aria-label', playing ? 'Pause your phone' : 'Play on your phone');
+			youToggle.querySelector('[data-icon="pause"]')?.classList.toggle('hidden', !playing);
+			youToggle.querySelector('[data-icon="play"]')?.classList.toggle('hidden', playing);
+			bars(you, playing);
+			label(you, playing ? 'Playing' : 'Paused');
+			bars(ghost, state === 'ghost');
+			if (state === 'you') label(ghost, 'Paused');
+			if (state === 'ghost') label(ghost, 'Playing');
+			if (state === 'grace') {
+				label(ghost, `Takes over in ${count}`);
+				timer = window.setTimeout(() => (count > 1 ? set('grace', count - 1) : set('ghost')), 800);
+			}
+		};
+		youToggle.addEventListener('click', () => set(handoff.dataset.state === 'you' ? 'grace' : 'you'));
 	}
 
 	// Stats stacked bar chart: grow on scroll + interactive hover readout
