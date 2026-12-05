@@ -1,3 +1,5 @@
 web/build/
 web/.svelte-kit/
 package-lock.json
+# Google Search Console checks this file byte for byte.
+site/public/google*.html
