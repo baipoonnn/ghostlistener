@@ -24,7 +24,7 @@
 ![The ghostlistener dashboard, with made-up music](docs/images/screenshot.png)
 
 ghostlistener plays Spotify on your server while you're away from it. Press play
-on your phone or computer and it steps aside. Stop, and after a grace period it
+on your phone or computer and it pauses. Stop, and after a grace period it
 starts again, so the idle hours still count in your listening history.
 
 The player is Spotify Soloist, Spotify's own headless Connect client, with its
@@ -40,7 +40,7 @@ Raspberry Pi will do.
 
 <h2 id="features"><img src="docs/images/sections/features.svg" alt="Features" width="100%"></h2>
 
-- 👻 Steps aside as soon as another device plays, and takes over after a grace
+- 👻 Pauses as soon as another device plays, and takes over after a grace
   period you choose.
 - 🔀 Mixes playlists, albums, artists and Liked Songs into one shuffled pool.
 - 📊 A dashboard with what is playing, a queue, and stats that split your
