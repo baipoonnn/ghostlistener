@@ -47,7 +47,7 @@
         <li><a href="#what-it-can-play">What it can play</a></li>
         <li><a href="#configuration">Configuration</a></li>
         <li><a href="#keeping-soloist-working">Keeping Soloist working</a></li>
-        <li><a href="#without-docker">Without Docker</a></li>
+        <li><a href="#with-podman">With Podman</a></li>
       </ul>
     </li>
     <li><a href="#security">Security</a></li>
@@ -197,10 +197,11 @@ docker compose build --pull --no-cache soloist && docker compose up -d
 The ghostlistener image is published to `ghcr.io/baipoonnn/ghostlistener` for
 each release.
 
-### Without Docker
+### With Podman
 
-`deploy/` has a systemd user unit for the binary, a rootless Podman quadlet for
-Soloist and a timer that rebuilds Soloist monthly. Each file says where it goes.
+`deploy/` has rootless Podman quadlets for ghostlistener and Soloist, so systemd
+starts and restarts both containers, and a timer that rebuilds Soloist monthly.
+Each file says where it goes and how to build its image.
 
 To build the binary yourself, build the dashboard first, because it is embedded
 in the Go binary:

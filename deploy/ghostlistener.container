@@ -1,0 +1,28 @@
+# Rootless Podman quadlet: ~/.config/containers/systemd/ghostlistener.container
+# Build the image from a checkout first, and again for each update:
+#   podman build -t localhost/ghostlistener:latest .
+#   systemctl --user restart ghostlistener
+[Unit]
+Description=ghostlistener, plays Spotify while you're away
+Wants=ghost-soloist.service
+After=ghost-soloist.service network-online.target
+
+[Container]
+Image=localhost/ghostlistener:latest
+ContainerName=ghostlistener
+# Host network, because Soloist's control socket listens on the host's 127.0.0.1.
+Network=host
+EnvironmentFile=%h/ghostlistener/ghostlistener.env
+Environment=GHOST_STATE_DIR=/data
+# The image runs as uid 65532. Mapping your own user to it keeps state/ owned by you.
+UserNS=keep-id:uid=65532,gid=65532
+Volume=%h/ghostlistener/state:/data:Z
+# Log plays in the server's time zone, not UTC.
+Timezone=local
+
+[Service]
+Restart=always
+MemoryMax=256M
+
+[Install]
+WantedBy=default.target

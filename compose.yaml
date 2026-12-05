@@ -26,6 +26,8 @@ services:
       GHOST_STATE_DIR: /data
     volumes:
       - ghost-data:/data
+      # Log plays in the host's time zone, not UTC.
+      - /etc/localtime:/etc/localtime:ro
     depends_on:
       - soloist
     restart: unless-stopped
