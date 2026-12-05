@@ -10,7 +10,7 @@
 
 	let { compact = false }: { compact?: boolean } = $props();
 
-	const np = $derived(nowPlaying(app.status, app.now));
+	const np = $derived(nowPlaying(app.status, app.now, app.statusReceivedAt));
 	const pct = $derived(np && np.durationMs ? (np.positionMs / np.durationMs) * 100 : 0);
 </script>
 

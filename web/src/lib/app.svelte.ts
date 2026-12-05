@@ -60,6 +60,8 @@ class App {
 	}
 
 	status = $state<Status | null>(null);
+	/** Client timestamp when `status` was last received, avoiding client/server clock skew. */
+	statusReceivedAt = $state(Date.now());
 	/** Last failed status poll; the old status stays on screen marked as stale. */
 	statusError = $state('');
 
@@ -191,6 +193,7 @@ class App {
 			const prev = this.status;
 			const prevAuth = this.auth;
 			this.status = await api.status();
+			this.statusReceivedAt = Date.now();
 			this.statusError = '';
 			if (prevAuth !== 'in') {
 				this.auth = 'in';

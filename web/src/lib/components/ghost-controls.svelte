@@ -17,7 +17,7 @@
 	const settings = $derived(app.settings);
 	const left = $derived(
 		status
-			? Math.max(0, (Date.parse(status.updated_at) + (status.starts_in_seconds ?? 0) * 1000 - now) / 1000)
+			? Math.max(0, (status.starts_in_seconds ?? 0) - Math.max(0, now - app.statusReceivedAt) / 1000)
 			: 0
 	);
 	const waits = $derived(
