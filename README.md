@@ -24,19 +24,19 @@ takes over again after a few minutes.
 > Spotify's terms forbid artificially inflating streams. Running this can get
 > the account suspended. Use it on your own account, at your own risk.
 
-## Features
+<h2 id="features"><img src="docs/images/sections/features.svg" alt="Features" width="100%"></h2>
 
-- Steps aside as soon as another device plays, and takes over after a grace
+- 👻 Steps aside as soon as another device plays, and takes over after a grace
   period you choose.
-- Plays a playlist, album, artist or Liked Songs, or mixes several sources into
+- 🔀 Plays a playlist, album, artist or Liked Songs, or mixes several sources into
   one shuffled pool.
-- A dashboard with what is playing, a queue, and stats that split your
+- 📊 A dashboard with what is playing, a queue, and stats that split your
   listening from ghost's.
-- Sign-in with Spotify, limited to your own account.
-- Runs as two small containers and updates itself: new releases are pulled
+- 🔒 Sign-in with Spotify, limited to your own account.
+- 🔄 Runs as two small containers and updates itself: new releases are pulled
   automatically, and Soloist moves to Spotify's newest build on its own.
 
-## Install
+<h2 id="install"><img src="docs/images/sections/install.svg" alt="Install" width="100%"></h2>
 
 You need Linux on x86_64 with Docker, Spotify Premium, and an app on the
 [Spotify developer dashboard](https://developer.spotify.com/dashboard). In that
@@ -76,7 +76,7 @@ Spotify app.
 Using Podman instead? [`deploy/`](deploy) has systemd quadlets for both
 containers.
 
-## Updates
+<h2 id="updates"><img src="docs/images/sections/updates.svg" alt="Updates" width="100%"></h2>
 
 Each release publishes new images. To install them automatically, add
 [Watchtower](https://github.com/nicholas-fedor/watchtower) to `compose.yaml`.
@@ -96,7 +96,7 @@ To update by hand instead, run `docker compose pull && docker compose up -d`.
 With Podman, `systemctl --user enable --now podman-auto-update.timer` does the
 same.
 
-## Configuration
+<h2 id="configuration"><img src="docs/images/sections/configuration.svg" alt="Configuration" width="100%"></h2>
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -111,7 +111,7 @@ The optional music connection in the account menu reads playlists the Web API
 won't return, such as other people's. It uses Spotify's private client
 protocol, which is a further step away from Spotify's terms.
 
-## Contributing
+<h2 id="contributing"><img src="docs/images/sections/contributing.svg" alt="Contributing" width="100%"></h2>
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to build and test it, and
 [SECURITY.md](SECURITY.md) to report a vulnerability. ghostlistener is MIT
