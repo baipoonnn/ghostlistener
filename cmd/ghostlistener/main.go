@@ -184,9 +184,11 @@ func (c *controller) run(ctx context.Context) {
 	}
 }
 
+func (c *controller) opTimeout() time.Duration {
+	return max(c.cfg.Poll, 15*time.Second)
+}
+
 func (c *controller) tick(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, c.cfg.Poll)
-	defer cancel()
 	now := time.Now()
 	st := c.store.Get()
 	s := Status{
@@ -207,7 +209,9 @@ func (c *controller) tick(ctx context.Context) {
 		return
 	}
 
-	remote, err := c.api.Player(ctx)
+	pCtx, pCancel := context.WithTimeout(ctx, c.cfg.Poll)
+	remote, err := c.api.Player(pCtx)
+	pCancel()
 	if err != nil {
 		s.LastError = err.Error()
 		slog.Warn("reading player state failed", "err", err)
@@ -240,7 +244,10 @@ func (c *controller) tick(ctx context.Context) {
 	s.Mode, s.StartsIn = d.Mode, int(d.StartsIn.Seconds())
 
 	if d.Pause {
-		if err := c.sol.Pause(ctx); err != nil {
+		pauseCtx, pauseCancel := context.WithTimeout(ctx, c.opTimeout())
+		err := c.sol.Pause(pauseCtx)
+		pauseCancel()
+		if err != nil {
 			s.LastError = "pause: " + err.Error()
 		}
 	}
@@ -286,11 +293,15 @@ func (c *controller) advance(ctx context.Context, st State, s *Status, now time.
 			return
 		}
 		if wrongMix {
-			c.sol.SetShuffle(ctx, mix(set))
+			opCtx, opCancel := context.WithTimeout(ctx, c.opTimeout())
+			c.sol.SetShuffle(opCtx, mix(set))
+			opCancel()
 		}
 		c.fixedMix = wrongMix
 		if o.Repeat != "context" {
-			c.sol.Repeat(ctx)
+			opCtx, opCancel := context.WithTimeout(ctx, c.opTimeout())
+			c.sol.Repeat(opCtx)
+			opCancel()
 		}
 	}
 	if c.turn.Track != "" && present(set, c.turn) {
@@ -339,36 +350,38 @@ func mix(s Settings) bool { return s.Shuffle || s.pooled() }
 // start plays a turn's source on Soloist: the context on repeat, a queue
 // entry, or a pool draw.
 func (c *controller) start(ctx context.Context, userID string, set Settings, t turn) error {
+	opCtx, opCancel := context.WithTimeout(ctx, c.opTimeout())
+	defer opCancel()
 	src, shuffle := t.Src, mix(set)
 	uri := contextURI(src, userID)
 	slog.Info("taking over playback", "context", uri, "name", src.Name, "queued", t.Queued, "pool", t.Pool)
-	if err := c.sol.Activate(ctx); err != nil {
+	if err := c.sol.Activate(opCtx); err != nil {
 		return err
 	}
 	// Shuffle goes first: set before play, Soloist starts on a random song.
 	// Set after, it starts on the first song, and skipping on from there
 	// always lands on the same second song (seen live).
-	if err := c.sol.SetShuffle(ctx, shuffle); err != nil {
+	if err := c.sol.SetShuffle(opCtx, shuffle); err != nil {
 		return err
 	}
 	ours := c.sol.Snapshot()
 	if t.Track != "" {
 		// A mixed pool song plays on its own, with the next one queued behind it.
 		uri = t.Track
-		if err := c.sol.Play(ctx, uri); err != nil {
+		if err := c.sol.Play(opCtx, uri); err != nil {
 			return err
 		}
 		c.queueNext(ctx, set)
 	} else if t.Pool && ours.ContextURI == uri && ours.Status == "playing" {
 		// Playing the same source again resumes its last song; the next
 		// shuffled song is the random pick.
-		if err := c.sol.SkipNext(ctx); err != nil {
+		if err := c.sol.SkipNext(opCtx); err != nil {
 			return err
 		}
-	} else if err := c.sol.Play(ctx, uri); err != nil {
+	} else if err := c.sol.Play(opCtx, uri); err != nil {
 		return err
 	}
-	if err := c.sol.Repeat(ctx); err != nil {
+	if err := c.sol.Repeat(opCtx); err != nil {
 		return err
 	}
 	if t.Track == "" {
@@ -387,7 +400,7 @@ func (c *controller) start(ctx context.Context, userID string, set Settings, t t
 // of the mixed pool; otherwise what nextTurn draws.
 func (c *controller) next(ctx context.Context, set Settings) turn {
 	t := nextTurn(set)
-	if t.Pool && c.music.Status().Linked {
+	if t.Pool && c.music != nil && c.music.Status().Linked {
 		if song, ok := c.mix.draw(ctx, c.music, set); ok {
 			t.Src, t.Track = song.Src, song.Track
 		}
@@ -402,7 +415,9 @@ func (c *controller) queueNext(ctx context.Context, set Settings) {
 		c.upNext = nil
 		return
 	}
-	if err := c.sol.AddToQueue(ctx, t.Track); err != nil {
+	opCtx, opCancel := context.WithTimeout(ctx, c.opTimeout())
+	defer opCancel()
+	if err := c.sol.AddToQueue(opCtx, t.Track); err != nil {
 		slog.Warn("queueing the next pool song failed", "err", err)
 		c.upNext = nil
 		return

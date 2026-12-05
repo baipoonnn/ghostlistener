@@ -8,16 +8,25 @@ import (
 	"time"
 )
 
+// trackReader is the subset of Music that mixer needs to load a pool's tracks.
+type trackReader interface {
+	Tracks(ctx context.Context, uri string) ([]string, error)
+}
+
 // mixer turns the pool into one shuffled list of all its songs, through the
 // music connection, and hands them out one at a time. Each song is played on
 // its own with the next already in Soloist's queue, so they follow on without
 // a gap. Without the music connection the pool falls back to drawing a source
 // per song (nextTurn).
 type mixer struct {
-	key   string // the pool it was built from
-	built time.Time
-	all   []mixSong
-	bag   []mixSong // what's left of this round, in shuffled order
+	key         string // the pool it was built from
+	built       time.Time
+	ttl         time.Duration
+	complete    bool
+	all         []mixSong
+	bag         []mixSong // what's left of this round, in shuffled order
+	now         func() time.Time
+	loadTimeout time.Duration
 }
 
 type mixSong struct {
@@ -25,8 +34,28 @@ type mixSong struct {
 	Src   Source
 }
 
-// mixRefresh is how often the songs are read again, for playlist edits.
-const mixRefresh = time.Hour
+const (
+	// mixRefresh is how often a complete pool is read again, for playlist edits.
+	mixRefresh = time.Hour
+	// mixRetryRefresh is the shorter TTL used when any source failed to load.
+	mixRetryRefresh = 2 * time.Minute
+	// mixLoadTimeout bounds a full pool refresh independently of the poll tick.
+	mixLoadTimeout = 45 * time.Second
+)
+
+func (m *mixer) currentTime() time.Time {
+	if m.now != nil {
+		return m.now()
+	}
+	return time.Now()
+}
+
+func (m *mixer) timeout() time.Duration {
+	if m.loadTimeout > 0 {
+		return m.loadTimeout
+	}
+	return mixLoadTimeout
+}
 
 func poolSources(s Settings) []Source {
 	if len(s.Pool) == 0 {
@@ -37,29 +66,59 @@ func poolSources(s Settings) []Source {
 
 // draw returns the next song of the pool. ok is false when the songs can't be
 // read, so the caller falls back to drawing a source.
-func (m *mixer) draw(ctx context.Context, music *Music, s Settings) (mixSong, bool) {
+func (m *mixer) draw(ctx context.Context, music trackReader, s Settings) (mixSong, bool) {
 	srcs := poolSources(s)
 	var key []string
 	for _, src := range srcs {
 		key = append(key, src.URI)
 	}
-	if k := strings.Join(key, ","); k != m.key || time.Since(m.built) > mixRefresh || len(m.all) == 0 {
+	now := m.currentTime()
+	ttl := m.ttl
+	if ttl == 0 {
+		ttl = mixRefresh
+	}
+	if k := strings.Join(key, ","); k != m.key || now.Sub(m.built) > ttl || len(m.all) == 0 {
+		loadCtx, cancel := context.WithTimeout(ctx, m.timeout())
+		defer cancel()
 		var all []mixSong
+		var failed, cancelled bool
 		for _, src := range srcs {
-			tracks, err := music.Tracks(ctx, src.URI)
+			tracks, err := music.Tracks(loadCtx, src.URI)
 			if err != nil {
 				slog.Warn("reading pool songs failed", "source", src.Name, "err", err)
+				if loadCtx.Err() != nil {
+					cancelled = true
+					break
+				}
+				failed = true
 				continue
 			}
 			for _, t := range tracks {
 				all = append(all, mixSong{Track: t, Src: src})
 			}
 		}
-		if len(all) == 0 {
-			return mixSong{}, false
+		switch {
+		case cancelled:
+			if k == m.key && len(m.all) > 0 {
+				m.built, m.ttl = now, mixRetryRefresh
+			} else {
+				return mixSong{}, false
+			}
+		case len(all) == 0:
+			if k == m.key && len(m.all) > 0 {
+				m.built, m.ttl = now, mixRetryRefresh
+			} else {
+				return mixSong{}, false
+			}
+		default:
+			m.key, m.built, m.all, m.bag = k, now, all, nil
+			if failed {
+				m.ttl, m.complete = mixRetryRefresh, false
+			} else {
+				m.ttl, m.complete = mixRefresh, true
+			}
+			slog.Info("pool mixed", "sources", len(srcs), "songs", len(all), "partial", failed)
 		}
-		m.key, m.built, m.all, m.bag = k, time.Now(), all, nil
-		slog.Info("pool mixed", "sources", len(srcs), "songs", len(all))
 	}
 	if len(m.bag) == 0 {
 		// Every song once per round, like shuffling one big playlist.
