@@ -22,7 +22,7 @@ type Config struct {
 	SoloistWS    string        // SOLOIST_WS: Soloist WebSocket URL
 	DeviceName   string        // SOLOIST_DEVICE_NAME: must match Soloist's --device-name
 	Poll         time.Duration // GHOST_POLL_SECONDS: how often to ask Spotify what is playing
-	UpdateCheck  bool          // GHOST_UPDATE_CHECK: ask GitHub once a day for a newer release
+	UpdateCheck  bool          // GHOST_UPDATE_CHECK: check GitHub every minute for a newer release
 }
 
 func (c Config) RedirectURI() string { return c.BaseURL + "/callback" }

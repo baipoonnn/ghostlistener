@@ -32,35 +32,61 @@ func TestUpdatesCheck(t *testing.T) {
 	version = "v1.0.0"
 	defer func() { version = old }()
 
-	body := `{"tag_name":"v1.1.0","html_url":"https://github.com/baipoonnn/ghostlistener/releases/tag/v1.1.0"}`
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(body)) }))
+	status, location := http.StatusFound, ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead {
+			t.Errorf("method = %s, want HEAD", r.Method)
+		}
+		if location != "" {
+			w.Header().Set("Location", location)
+		}
+		w.WriteHeader(status)
+	}))
 	defer srv.Close()
-	u := &updates{url: srv.URL, http: srv.Client()}
+	u := newUpdates()
+	u.url = srv.URL
 
-	if err := u.check(context.Background()); err != nil {
-		t.Fatal(err)
+	check := func(loc string) *Update {
+		t.Helper()
+		location = loc
+		if err := u.check(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		return u.Latest()
 	}
-	if got := u.Latest(); got == nil || got.Version != "v1.1.0" {
+
+	if got := check("https://github.com/baipoonnn/ghostlistener/releases/tag/v1.1.0"); got == nil ||
+		got.Version != "v1.1.0" || got.URL != "https://github.com/baipoonnn/ghostlistener/releases/tag/v1.1.0" {
 		t.Fatalf("Latest() = %+v, want v1.1.0", got)
 	}
-
 	// The running release caught up, so the note goes away.
-	body = `{"tag_name":"v1.0.0","html_url":"https://github.com/baipoonnn/ghostlistener/releases/tag/v1.0.0"}`
-	if err := u.check(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if got := u.Latest(); got != nil {
+	if got := check("https://github.com/baipoonnn/ghostlistener/releases/tag/v1.0.0"); got != nil {
 		t.Fatalf("Latest() = %+v, want nil", got)
 	}
-
 	// A link that isn't GitHub is never shown.
-	body = `{"tag_name":"v9.0.0","html_url":"https://example.com/x"}`
-	u.check(context.Background())
-	if got := u.Latest(); got != nil {
+	if got := check("https://example.com/releases/tag/v9.0.0"); got != nil {
 		t.Fatalf("Latest() = %+v, want nil for a non-GitHub link", got)
+	}
+	// No release yet: GitHub sends the releases list instead of a tag.
+	if got := check("https://github.com/baipoonnn/ghostlistener/releases"); got != nil {
+		t.Fatalf("Latest() = %+v, want nil without a release", got)
+	}
+	// An error page is an error, not "no update".
+	status, location = http.StatusNotFound, ""
+	if err := u.check(context.Background()); err == nil {
+		t.Fatal("check() on a 404 returned no error")
 	}
 
 	if (*updates)(nil).Latest() != nil {
 		t.Fatal("nil updates should report no update")
+	}
+}
+
+func TestReleaseURL(t *testing.T) {
+	if got := releaseURL("v1.2.3"); got != "https://github.com/baipoonnn/ghostlistener/releases/tag/v1.2.3" {
+		t.Errorf("releaseURL(v1.2.3) = %q", got)
+	}
+	if got := releaseURL("dev"); got != "" {
+		t.Errorf("releaseURL(dev) = %q, want empty", got)
 	}
 }

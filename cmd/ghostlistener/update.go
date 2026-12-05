@@ -2,10 +2,10 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -16,7 +16,27 @@ import (
 // Builds from source say "dev" and never look for updates.
 var version = "dev"
 
-const latestReleaseURL = "https://api.github.com/repos/baipoonnn/ghostlistener/releases/latest"
+const repoURL = "https://github.com/baipoonnn/ghostlistener"
+
+// latestReleaseURL redirects to the newest release's page, such as
+// .../releases/tag/v1.2.3. The REST API allows 60 unauthenticated requests an
+// hour, even when nothing changed; this page has no such limit, so a minute
+// between checks is cheap.
+const latestReleaseURL = repoURL + "/releases/latest"
+
+const (
+	checkEvery      = time.Minute
+	checkAfterError = 10 * time.Minute
+)
+
+// releaseURL is the release notes page for a version, or "" for a build
+// that isn't a release.
+func releaseURL(v string) string {
+	if _, ok := parseVersion(v); !ok {
+		return ""
+	}
+	return repoURL + "/releases/tag/" + v
+}
 
 // Update is a newer release than the one running, shown on the dashboard.
 type Update struct {
@@ -24,7 +44,7 @@ type Update struct {
 	URL     string `json:"url"` // the release notes on GitHub
 }
 
-// updates asks GitHub once a day for the latest release. It only reads; the
+// updates asks GitHub every minute for the latest release. It only reads; the
 // owner installs the update with `docker compose pull`.
 type updates struct {
 	url    string
@@ -33,7 +53,11 @@ type updates struct {
 }
 
 func newUpdates() *updates {
-	return &updates{url: latestReleaseURL, http: &http.Client{Timeout: 15 * time.Second}}
+	return &updates{url: latestReleaseURL, http: &http.Client{
+		Timeout: 15 * time.Second,
+		// The redirect itself names the release; following it would fetch a whole page.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
 }
 
 // Latest is the newer release, or nil. Safe on a nil *updates.
@@ -45,41 +69,50 @@ func (u *updates) Latest() *Update {
 }
 
 func (u *updates) Run(ctx context.Context) {
+	failing := false
 	for {
-		if err := u.check(ctx); err != nil && ctx.Err() == nil {
+		err := u.check(ctx)
+		if err != nil && ctx.Err() == nil && !failing {
+			// Once per outage, not once a minute.
 			slog.Info("update check failed", "err", err)
+		}
+		failing = err != nil
+		wait := checkEvery
+		if failing {
+			wait = checkAfterError
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(24 * time.Hour):
+		case <-time.After(wait):
 		}
 	}
 }
 
 func (u *updates) check(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, u.url, nil)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
 	res, err := u.http.Do(req)
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
+	res.Body.Close()
+	if res.StatusCode < 300 || res.StatusCode > 399 {
 		return fmt.Errorf("HTTP %d", res.StatusCode)
 	}
-	var rel struct {
-		Tag string `json:"tag_name"`
-		URL string `json:"html_url"`
-	}
-	if err := json.NewDecoder(res.Body).Decode(&rel); err != nil {
+	loc, err := res.Request.URL.Parse(res.Header.Get("Location"))
+	if err != nil {
 		return err
 	}
-	if newerVersion(rel.Tag, version) && strings.HasPrefix(rel.URL, "https://github.com/") {
-		u.latest.Store(&Update{Version: rel.Tag, URL: rel.URL})
+	// Without a release, GitHub redirects to the releases list instead.
+	_, tag, ok := strings.Cut(loc.Path, "/releases/tag/")
+	if tag, err = url.PathUnescape(tag); err != nil {
+		return err
+	}
+	if ok && loc.Scheme == "https" && loc.Host == "github.com" && newerVersion(tag, version) {
+		u.latest.Store(&Update{Version: tag, URL: loc.String()})
 	} else {
 		u.latest.Store(nil)
 	}
