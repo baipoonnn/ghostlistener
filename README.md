@@ -55,10 +55,11 @@ home server, mini PC, or 64-bit Raspberry Pi with Docker or rootless Podman.
 ### Requirements
 
 You need Linux (`x86_64` or `arm64`, including a Raspberry Pi on a 64-bit OS)
-with Docker or Podman, Spotify Premium, and an app on the
-[Spotify developer dashboard](https://developer.spotify.com/dashboard). In that
-app, add `http://127.0.0.1:4467/callback` as a redirect URI, then note the
-client ID and create a Soloist API key.
+with Docker or Podman, and Spotify Premium. From the
+[Spotify developer dashboard](https://developer.spotify.com/dashboard) you need
+an app's client ID, with `http://127.0.0.1:4467/callback` as a redirect URI, and
+a Soloist API key. [Setting up your Spotify developer app](docs/spotify-app.md)
+walks through both.
 
 > [!NOTE]
 > Windows and macOS are not supported. Docker Desktop runs containers inside a
@@ -97,7 +98,7 @@ client ID and create a Soloist API key.
        image: ghcr.io/baipoonnn/ghostlistener-soloist:latest
        network_mode: host
        environment:
-         # Create one in your Spotify app on the developer dashboard.
+         # Generate one at developer.spotify.com/dashboard/soloist.
          SOLOIST_API_KEY: your-soloist-api-key
          SOLOIST_DEVICE_NAME: ghostlistener
        volumes:
@@ -111,7 +112,8 @@ client ID and create a Soloist API key.
 
 2. Fill in `SPOTIFY_CLIENT_ID` and `SOLOIST_API_KEY`, and set
    `GHOST_ALLOWED_USERS` to your Spotify user ID (the "Username" on your
-   Spotify account page).
+   Spotify account page). [The setup guide](docs/spotify-app.md) shows where to
+   find each one.
 3. Start it:
 
    ```sh
