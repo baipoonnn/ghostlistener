@@ -23,6 +23,7 @@ takes over again after a few minutes.
 > [!WARNING]
 > Spotify's terms forbid artificially inflating streams. Running this can get
 > the account suspended. Use it on your own account, at your own risk.
+> ghostlistener is not affiliated with or endorsed by Spotify.
 
 <h2 id="features"><img src="docs/images/sections/features.svg" alt="Features" width="100%"></h2>
 
