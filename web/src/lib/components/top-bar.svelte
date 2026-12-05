@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import GhostIcon from '@lucide/svelte/icons/ghost';
+	import logo from '#lib/assets/favicon.svg';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import XIcon from '@lucide/svelte/icons/x';
@@ -18,7 +18,7 @@
 		aria-label="ghostlistener home"
 		onclick={() => app.setQuery('')}
 	>
-		<GhostIcon class="size-8" />
+		<img src={logo} alt="" class="size-10" />
 	</button>
 
 	<div class="flex min-w-0 flex-1 items-center justify-center gap-2">

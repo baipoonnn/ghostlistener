@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import GhostIcon from '@lucide/svelte/icons/ghost';
+	import logo from '#lib/assets/favicon.svg';
 	import TopBar from '#lib/components/top-bar.svelte';
 	import LibraryPanel from '#lib/components/library-panel.svelte';
 	import HomeView from '#lib/components/home-view.svelte';
@@ -28,7 +28,7 @@
 {#if app.signedOut}
 	<main class="grid min-h-dvh place-items-center bg-linear-to-b from-[#2a2a2a] to-background p-6">
 		<div class="flex w-full max-w-md flex-col items-center gap-8 rounded-lg bg-background px-8 py-12 text-center sm:px-12">
-			<GhostIcon class="size-12" />
+			<img src={logo} alt="" class="size-16" />
 			<div class="flex flex-col gap-3">
 				<h1 class="text-3xl font-bold tracking-tight">Log in to ghostlistener</h1>
 				<p class="text-muted-foreground">
