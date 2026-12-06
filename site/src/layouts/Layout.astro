@@ -16,10 +16,18 @@ const {
 const home = path === '';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const siteUrl = 'https://baipoonnn.github.io/ghostlistener/';
+const siteUrl = new URL(import.meta.env.BASE_URL, Astro.site).href;
 const canonicalUrl = siteUrl + path;
 const ogImage = `${siteUrl}images/screenshot.png`;
 const ogImageAlt = 'The ghostlistener dashboard with made-up music: listening hours split between ghost and you.';
+
+// WebSite gives Google the site name it shows above the result.
+const webSiteLd = {
+	'@context': 'https://schema.org',
+	'@type': 'WebSite',
+	name: 'ghostlistener',
+	url: siteUrl
+};
 
 const jsonLd = {
 	'@context': 'https://schema.org',
@@ -72,6 +80,7 @@ const jsonLd = {
 		<meta name="twitter:image:alt" content={ogImageAlt} />
 
 		<link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+		{home && <script type="application/ld+json" set:html={JSON.stringify(webSiteLd)} />}
 		{home && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
 		<script is:inline>
 			if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {

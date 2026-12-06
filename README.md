@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://baipoonnn.github.io/ghostlistener/"><strong>Website</strong></a> •
+  <a href="https://ghostlistener.pages.dev/"><strong>Website</strong></a> •
   <a href="#install"><strong>Install</strong></a> •
   <a href="#troubleshooting"><strong>Troubleshooting</strong></a> •
   <a href="https://github.com/baipoonnn/ghostlistener/issues/new?labels=bug"><strong>Report a bug</strong></a> •
