@@ -36,10 +36,41 @@ jobs:
       - run: npm --prefix site ci
       - run: npm --prefix site run check
       - run: npm --prefix site run build
+      # The site itself is served by Cloudflare Pages. The old GitHub Pages address only forwards
+      # visitors and search engines there, and keeps the Search Console verification file.
+      - name: Build the forwarding pages
+        run: |
+          new=https://ghostlistener.pages.dev
+          mkdir -p moved/spotify-app
+          for path in '' spotify-app/; do
+            cat > "moved/${path}index.html" <<EOF
+          <!doctype html>
+          <html lang="en">
+          <head>
+          <meta charset="utf-8">
+          <title>ghostlistener has moved</title>
+          <link rel="canonical" href="$new/$path">
+          <meta http-equiv="refresh" content="0; url=$new/$path">
+          </head>
+          <body><p>ghostlistener has moved to <a href="$new/$path">$new/$path</a>.</p></body>
+          </html>
+          EOF
+          done
+          cat > moved/404.html <<EOF
+          <!doctype html>
+          <html lang="en">
+          <head><meta charset="utf-8"><title>ghostlistener has moved</title></head>
+          <body>
+          <p>ghostlistener has moved to <a href="$new/">$new</a>.</p>
+          <script>location.replace('$new' + location.pathname.replace(/^\/ghostlistener/, ''));</script>
+          </body>
+          </html>
+          EOF
+          cp site/public/google*.html moved/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site/dist
+          path: moved
 
   deploy:
     needs: build
