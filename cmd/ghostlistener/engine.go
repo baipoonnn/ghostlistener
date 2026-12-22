@@ -123,6 +123,7 @@ func (t *tracker) observe(now time.Time, r *PlayerState, ourDevice string) *Play
 		t.cur = &Play{
 			StartedAt: now.Add(-time.Duration(r.ProgressMS) * time.Millisecond),
 			TrackURI:  r.Item.URI, Name: r.Item.Name, Artists: r.Item.ArtistNames(),
+			Album: r.Item.Album.Name, AlbumURI: r.Item.Album.URI, AlbumImage: midImage(r.Item.Album.Images),
 			DurationMS: r.Item.DurationMS,
 		}
 		t.lastPos, t.lastOurs = 0, ours

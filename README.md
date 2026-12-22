@@ -46,6 +46,8 @@ Raspberry Pi will do.
 - 🔀 Mixes playlists, albums, artists and Liked Songs into one shuffled pool.
 - 📊 A dashboard with what is playing, a queue, and stats that split your
   listening from ghost's. A short tour explains it on your first visit.
+- 🎁 Your year so far, any day of the year: minutes listened, top songs, artists
+  and albums, your biggest day, peak hour, streaks and newly found artists.
 - 🔒 Sign-in with Spotify, limited to your own account.
 - 🔄 Runs as two small containers. Soloist moves to Spotify's newest build on
   its own.

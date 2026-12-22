@@ -12,6 +12,9 @@ const dayShortFmt = new Intl.DateTimeFormat(undefined, {
 	month: 'short',
 	day: 'numeric'
 });
+const monthFmt = new Intl.DateTimeFormat(undefined, { month: 'short' });
+const weekdayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
+const weekdayShortFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 const hourFmt = new Intl.DateTimeFormat(undefined, {
 	hour: 'numeric'
 });
@@ -106,6 +109,17 @@ export function formatShortDay(ymd: string): string {
 	const d = new Date(`${ymd}T00:00:00`);
 	if (Number.isNaN(d.getTime())) return ymd;
 	return dayShortFmt.format(d);
+}
+
+/** Formats the month of a YYYY-MM-DD date string as "Dec". */
+export function formatMonth(ymd: string): string {
+	return monthFmt.format(new Date(`${ymd}T00:00:00`));
+}
+
+/** Formats a weekday (0 is Sunday) in the user's locale, e.g. "Friday" or "Fri". */
+export function formatWeekday(day: number, short = false): string {
+	const d = new Date(2026, 0, 4 + day); // 4 January 2026 is a Sunday
+	return (short ? weekdayShortFmt : weekdayFmt).format(d);
 }
 
 /** Formats an hour of day (0-23) in the user's locale, e.g. "2 AM" or "14". */

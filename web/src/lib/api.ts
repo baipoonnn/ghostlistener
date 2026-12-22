@@ -166,6 +166,9 @@ export interface RecentPlay {
 	afk: boolean;
 }
 
+/** Stats cover the last few days, or the calendar year so far. */
+export type StatsRange = number | 'year';
+
 export interface Stats {
 	days: DayStat[];
 	streams: number;
@@ -176,8 +179,14 @@ export interface Stats {
 	unique_artists: number;
 	active_days: number;
 	current_streak_days: number;
+	longest_streak_days: number;
+	/** Listening time in the period before this one: the days just before, or the same dates last year. */
+	previous_ms: number;
+	/** null when the log has nothing older to compare with. */
+	new_artists: number | null;
 	top_tracks: CountItem[];
 	top_artists: CountItem[];
+	top_albums: CountItem[];
 	hours: HourStat[];
 	devices: DeviceStat[];
 	recent: RecentPlay[];
@@ -263,7 +272,7 @@ export const api = {
 	settings: () => call<Settings>('/api/settings'),
 	saveSettings: (s: Settings) => call<Settings>('/api/settings', { method: 'PUT', body: JSON.stringify(s) }),
 	playlists: () => call<Playlist[]>('/api/playlists'),
-	stats: (days: number, signal?: AbortSignal) => call<Stats>(`/api/stats?days=${days}`, { signal }),
+	stats: (days: StatsRange, signal?: AbortSignal) => call<Stats>(`/api/stats?days=${days}`, { signal }),
 	search: (q: string, signal?: AbortSignal) =>
 		call<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`, { signal }),
 	artist: (id: string, signal?: AbortSignal) => call<ArtistPage>(`/api/artists/${encodeURIComponent(id)}`, { signal }),

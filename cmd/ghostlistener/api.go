@@ -237,8 +237,12 @@ func (h *apiHandlers) playlists(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *apiHandlers) stats(w http.ResponseWriter, r *http.Request) {
-	days, err := strconv.Atoi(r.URL.Query().Get("days"))
-	if err != nil || days < 1 || days > 366 {
+	q := r.URL.Query().Get("days")
+	days, err := strconv.Atoi(q)
+	switch {
+	case q == "year":
+		days = thisYear
+	case err != nil || days < 1 || days > 366:
 		days = 30
 	}
 	st, err := h.store.Stats(days)

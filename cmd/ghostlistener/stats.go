@@ -21,10 +21,10 @@ type DayStat struct {
 }
 
 type CountItem struct {
-	URI      string `json:"uri,omitempty"`   // tracks from the log; artists once looked up
-	Image    string `json:"image,omitempty"` // filled in by the stats handler
+	URI      string `json:"uri,omitempty"`   // tracks and albums from the log; artists once looked up
+	Image    string `json:"image,omitempty"` // albums from the log; the stats handler fills in the rest
 	Name     string `json:"name"`
-	Detail   string `json:"detail,omitempty"` // artists, for tracks
+	Detail   string `json:"detail,omitempty"` // artists, for tracks and albums
 	Plays    int    `json:"plays"`
 	AFKPlays int    `json:"afk_plays"`
 	TotalMS  int    `json:"total_ms"`
@@ -67,14 +67,22 @@ type Stats struct {
 	UniqueArtists     int          `json:"unique_artists"`
 	ActiveDays        int          `json:"active_days"`
 	CurrentStreakDays int          `json:"current_streak_days"`
+	LongestStreakDays int          `json:"longest_streak_days"` // within the period
+	PreviousMS        int          `json:"previous_ms"`         // listening in the period before this one
+	NewArtists        *int         `json:"new_artists"`         // null when the log has nothing older to compare with
 	TopTracks         []CountItem  `json:"top_tracks"`
 	TopArtists        []CountItem  `json:"top_artists"`
+	TopAlbums         []CountItem  `json:"top_albums"`
 	Hours             []HourStat   `json:"hours"`
 	Devices           []DeviceStat `json:"devices"`
 	Recent            []RecentPlay `json:"recent"`
 }
 
-// Stats sums the play log over the last `days` days, today included.
+// thisYear asks Stats for the calendar year so far, as Spotify Wrapped does.
+const thisYear = 0
+
+// Stats sums the play log over the last `days` days, today included, or over
+// thisYear.
 // Reads the whole log per request; fine for a year of plays
 // (~150k lines), index or SQLite if it ever gets slow.
 func (s *Store) Stats(days int) (Stats, error) {
@@ -82,12 +90,23 @@ func (s *Store) Stats(days int) (Stats, error) {
 }
 
 func (s *Store) statsAt(now time.Time, days int) (Stats, error) {
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).AddDate(0, 0, -(days - 1))
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	year := days == thisYear
+	if year {
+		days = now.YearDay()
+	}
+	start := today.AddDate(0, 0, -(days - 1))
+	// Compare with the days just before, or with the same dates last year.
+	prevStart, prevEnd := start.AddDate(0, 0, -days), start
+	if year {
+		prevStart, prevEnd = start.AddDate(-1, 0, 0), today.AddDate(-1, 0, 1)
+	}
 	out := Stats{
 		Days:       make([]DayStat, days),
 		Hours:      make([]HourStat, 24),
 		TopTracks:  []CountItem{},
 		TopArtists: []CountItem{},
+		TopAlbums:  []CountItem{},
 		Devices:    []DeviceStat{},
 		Recent:     []RecentPlay{},
 	}
@@ -99,7 +118,8 @@ func (s *Store) statsAt(now time.Time, days int) (Stats, error) {
 	for h := range out.Hours {
 		out.Hours[h].Hour = h
 	}
-	tracks, artists := map[string]*CountItem{}, map[string]*CountItem{}
+	tracks, artists, albums := map[string]*CountItem{}, map[string]*CountItem{}, map[string]*CountItem{}
+	older := map[string]bool{} // artists played before the period
 	devices := map[string]*DeviceStat{}
 	count := func(m map[string]*CountItem, key, name, detail string, afk bool, playedMS, afkMS int) {
 		c := m[key]
@@ -141,6 +161,14 @@ func (s *Store) statsAt(now time.Time, days int) (Stats, error) {
 		local := p.StartedAt.In(now.Location())
 		i, ok := index[local.Format(time.DateOnly)]
 		if !ok {
+			if local.Before(start) {
+				for _, a := range strings.Split(p.Artists, ", ") {
+					older[a] = true
+				}
+			}
+			if !local.Before(prevStart) && local.Before(prevEnd) {
+				out.PreviousMS += p.PlayedMS
+			}
 			continue
 		}
 		afkMS := min(p.AFKMS, p.PlayedMS)
@@ -179,6 +207,10 @@ func (s *Store) statsAt(now time.Time, days int) (Stats, error) {
 		ds.AFKMS += afkMS
 
 		count(tracks, p.TrackURI, p.Name, p.Artists, p.AFK, p.PlayedMS, afkMS)
+		if p.AlbumURI != "" {
+			count(albums, p.AlbumURI, p.Album, p.Artists, p.AFK, p.PlayedMS, afkMS)
+			albums[p.AlbumURI].Image = p.AlbumImage
+		}
 		for _, a := range strings.Split(p.Artists, ", ") {
 			if a != "" {
 				count(artists, a, a, "", p.AFK, p.PlayedMS, afkMS)
@@ -208,9 +240,18 @@ func (s *Store) statsAt(now time.Time, days int) (Stats, error) {
 			out.ActiveDays++
 		}
 	}
-	out.CurrentStreakDays = currentStreak(out.Days)
+	out.CurrentStreakDays, out.LongestStreakDays = currentStreak(out.Days), longestStreak(out.Days)
+	if len(older) > 0 {
+		n := 0
+		for a := range artists {
+			if !older[a] {
+				n++
+			}
+		}
+		out.NewArtists = &n
+	}
 
-	out.TopTracks, out.TopArtists = top(tracks, 15), top(artists, 15)
+	out.TopTracks, out.TopArtists, out.TopAlbums = top(tracks, 15), top(artists, 15), top(albums, 15)
 
 	out.Devices = make([]DeviceStat, 0, len(devices))
 	for _, d := range devices {
@@ -247,6 +288,19 @@ func currentStreak(days []DayStat) int {
 		streak++
 	}
 	return streak
+}
+
+func longestStreak(days []DayStat) int {
+	longest, run := 0, 0
+	for _, d := range days {
+		if d.AFKMS+d.UserMS == 0 {
+			run = 0
+			continue
+		}
+		run++
+		longest = max(longest, run)
+	}
+	return longest
 }
 
 func top(m map[string]*CountItem, n int) []CountItem {
