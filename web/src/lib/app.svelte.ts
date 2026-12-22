@@ -9,6 +9,7 @@ import {
 	type Settings,
 	type Source,
 	type Stats,
+	type StatsRange,
 	type Status
 } from './api.js';
 
@@ -75,7 +76,7 @@ class App {
 	playlists = $state<Playlist[] | null>(null);
 	playlistsError = $state('');
 
-	range = $state(30); // stats window in days
+	range = $state<StatsRange>(30);
 	stats = $state<Stats | null>(null);
 	statsError = $state('');
 	#statsAbort: AbortController | undefined;

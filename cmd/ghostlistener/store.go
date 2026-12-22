@@ -98,6 +98,9 @@ type Play struct {
 	TrackURI   string    `json:"track_uri"`
 	Name       string    `json:"name"`
 	Artists    string    `json:"artists"`
+	Album      string    `json:"album,omitempty"` // the album fields are missing from older logs
+	AlbumURI   string    `json:"album_uri,omitempty"`
+	AlbumImage string    `json:"album_image,omitempty"`
 	DurationMS int       `json:"duration_ms"`
 	PlayedMS   int       `json:"played_ms"`
 	Device     string    `json:"device"`

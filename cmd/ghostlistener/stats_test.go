@@ -73,3 +73,61 @@ func TestStats(t *testing.T) {
 		}
 	}
 }
+
+func TestStatsWrapped(t *testing.T) {
+	store, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 3, 10, 15, 0, 0, 0, time.UTC)
+	add := func(month time.Month, year, day int, artists, album string) {
+		t.Helper()
+		p := Play{StartedAt: time.Date(year, month, day, 9, 0, 0, 0, time.UTC), TrackURI: "t:" + artists, Name: artists, Artists: artists, PlayedMS: 60_000}
+		if album != "" {
+			p.Album, p.AlbumURI, p.AlbumImage = album, "spotify:album:"+album, "https://img/"+album
+		}
+		if err := store.AppendPlay(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	add(time.March, 2026, 9, "New", "")
+	st, err := store.statsAt(now, thisYear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.NewArtists != nil {
+		t.Fatalf("nothing older to compare with, but new artists = %d", *st.NewArtists)
+	}
+
+	add(time.March, 2025, 10, "Old", "")    // same date last year: compared
+	add(time.March, 2025, 11, "Later", "")  // after it: not compared
+	add(time.December, 2025, 31, "Old", "") // yesterday's year: outside both
+	add(time.January, 2026, 1, "Old", "LP")
+	add(time.January, 2026, 2, "Old, New", "LP")
+	add(time.January, 2026, 3, "New", "EP")
+	st, err = store.statsAt(now, thisYear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Days) != 69 || st.Days[0].Date != "2026-01-01" || st.Streams != 4 {
+		t.Fatalf("year window wrong: %d days from %s, %d streams", len(st.Days), st.Days[0].Date, st.Streams)
+	}
+	if st.PreviousMS != 60_000 {
+		t.Fatalf("previous year to date = %d ms, want 60000", st.PreviousMS)
+	}
+	if st.LongestStreakDays != 3 || st.CurrentStreakDays != 1 {
+		t.Fatalf("streaks: longest %d, current %d, want 3 and 1", st.LongestStreakDays, st.CurrentStreakDays)
+	}
+	if st.NewArtists == nil || *st.NewArtists != 1 {
+		t.Fatalf("new artists = %v, want 1", st.NewArtists)
+	}
+	if len(st.TopAlbums) != 2 || st.TopAlbums[0].Name != "LP" || st.TopAlbums[0].Plays != 2 || st.TopAlbums[0].Image != "https://img/LP" {
+		t.Fatalf("top albums wrong: %+v", st.TopAlbums)
+	}
+
+	// A rolling window compares with the same number of days before it.
+	if st, err = store.statsAt(time.Date(2026, 1, 3, 12, 0, 0, 0, time.UTC), 2); err != nil || st.PreviousMS != 120_000 {
+		t.Fatalf("previous 2 days = %d ms (%v), want 120000", st.PreviousMS, err)
+	}
+}
